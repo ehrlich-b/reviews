@@ -120,15 +120,17 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	teamSet := map[string]bool{}
-	for name := range stats {
-		teamSet[name] = true
-	}
+	// Materialize a stats entry for any team that appears only in merged counts
+	// (e.g. _unassigned merged authors when no open PR is unassigned), so the WIP
+	// gauge loops below never index a nil *teamMetrics and panic.
 	for name := range mergedByTeam {
-		teamSet[name] = true
+		if _, ok := stats[name]; !ok {
+			stats[name] = newTeamMetrics()
+		}
 	}
-	teamNames := make([]string, 0, len(teamSet))
-	for name := range teamSet {
+
+	teamNames := make([]string, 0, len(stats))
+	for name := range stats {
 		teamNames = append(teamNames, name)
 	}
 	sort.Strings(teamNames)
