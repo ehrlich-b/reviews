@@ -43,6 +43,18 @@ fragment prFields on Repository {
 }
 `
 
+const mergedPrFieldsFragment = `
+fragment mergedPrFields on Repository {
+	pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+		nodes {
+			number
+			mergedAt
+			author { login }
+		}
+	}
+}
+`
+
 type Actor struct {
 	Login     string `json:"login"`
 	AvatarUrl string `json:"avatarUrl"`
@@ -96,6 +108,19 @@ type PullRequestNode struct {
 type repositoryResult struct {
 	PullRequests struct {
 		Nodes []PullRequestNode `json:"nodes"`
+	} `json:"pullRequests"`
+}
+
+// MergedPRNode is the trimmed shape used for throughput tracking.
+type MergedPRNode struct {
+	Number   int    `json:"number"`
+	MergedAt string `json:"mergedAt"`
+	Author   *Actor `json:"author"`
+}
+
+type mergedRepositoryResult struct {
+	PullRequests struct {
+		Nodes []MergedPRNode `json:"nodes"`
 	} `json:"pullRequests"`
 }
 
@@ -157,6 +182,71 @@ func (c *Client) fetchBatch(repos []string) (map[string][]PullRequestNode, error
 		var repo repositoryResult
 		if err := json.Unmarshal(data, &repo); err != nil {
 			log.Printf("decode repo %s: %v, skipping", fullName, err)
+			continue
+		}
+		result[fullName] = repo.PullRequests.Nodes
+	}
+	return result, nil
+}
+
+// FetchMergedPRs fetches the most recently updated merged PRs for all given
+// repos, batching into groups of 5. The caller dedupes via INSERT OR IGNORE, so
+// re-seeing the same merged PR across syncs is harmless.
+func (c *Client) FetchMergedPRs(repos []string) (map[string][]MergedPRNode, error) {
+	result := make(map[string][]MergedPRNode)
+
+	for i := 0; i < len(repos); i += batchSize {
+		end := i + batchSize
+		if end > len(repos) {
+			end = len(repos)
+		}
+		batch := repos[i:end]
+
+		batchResult, err := c.fetchMergedBatch(batch)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range batchResult {
+			result[k] = v
+		}
+	}
+	return result, nil
+}
+
+func (c *Client) fetchMergedBatch(repos []string) (map[string][]MergedPRNode, error) {
+	aliases := make(map[string]string)
+	var parts []string
+
+	for i, repo := range repos {
+		owner, name, ok := splitRepo(repo)
+		if !ok {
+			return nil, fmt.Errorf("invalid repo format: %s", repo)
+		}
+		alias := fmt.Sprintf("repo%d", i)
+		aliases[alias] = repo
+		parts = append(parts, fmt.Sprintf("  %s: repository(owner: %q, name: %q) { ...mergedPrFields }", alias, owner, name))
+	}
+
+	query := fmt.Sprintf("{\n%s\n}\n%s", strings.Join(parts, "\n"), mergedPrFieldsFragment)
+
+	var raw map[string]json.RawMessage
+	if err := c.do(query, nil, &raw); err != nil {
+		return nil, fmt.Errorf("fetch merged PRs: %w", err)
+	}
+
+	result := make(map[string][]MergedPRNode)
+	for alias, data := range raw {
+		fullName, ok := aliases[alias]
+		if !ok {
+			continue
+		}
+		if string(data) == "null" {
+			log.Printf("repo %s not accessible, skipping", fullName)
+			continue
+		}
+		var repo mergedRepositoryResult
+		if err := json.Unmarshal(data, &repo); err != nil {
+			log.Printf("decode merged repo %s: %v, skipping", fullName, err)
 			continue
 		}
 		result[fullName] = repo.PullRequests.Nodes

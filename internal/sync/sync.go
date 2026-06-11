@@ -132,6 +132,25 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 		}
 	}
 
+	// Throughput: record merged PRs (cumulative, never pruned). Best-effort —
+	// a failure here must not break the open-PR sync.
+	if merged, err := s.gh.FetchMergedPRs(repos); err != nil {
+		log.Printf("fetch merged PRs: %v", err)
+	} else {
+		for repo, prs := range merged {
+			for _, m := range prs {
+				if m.Author == nil || m.Author.Login == "" || m.MergedAt == "" {
+					continue
+				}
+				if err := s.store.UpsertMergedPR(repo, m.Number, m.Author.Login, m.MergedAt); err != nil {
+					log.Printf("upsert merged %s#%d: %v", repo, m.Number, err)
+					continue
+				}
+				s.store.AddKnownAuthor(m.Author.Login)
+			}
+		}
+	}
+
 	// Jira enrichment (best-effort)
 	if s.jira != nil {
 		s.syncJira(now)

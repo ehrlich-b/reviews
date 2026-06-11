@@ -163,6 +163,37 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 	return prs, nil
 }
 
+// Merged PRs (cumulative throughput tracking)
+
+func (s *Store) UpsertMergedPR(repo string, number int, author, mergedAt string) error {
+	_, err := s.db.Exec(`INSERT OR IGNORE INTO merged_prs (repo, number, author, merged_at)
+		VALUES (?, ?, ?, ?)`, repo, number, author, mergedAt)
+	if err != nil {
+		return fmt.Errorf("upsert merged PR: %w", err)
+	}
+	return nil
+}
+
+// MergedPRCountsByAuthor returns the cumulative merged-PR count per author.
+// Team attribution happens at emit time, mirroring the open-PR WIP metrics.
+func (s *Store) MergedPRCountsByAuthor() (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT author, COUNT(*) FROM merged_prs WHERE author != '' GROUP BY author`)
+	if err != nil {
+		return nil, fmt.Errorf("merged PR counts: %w", err)
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var author string
+		var n int
+		if err := rows.Scan(&author, &n); err != nil {
+			return nil, fmt.Errorf("scan merged count: %w", err)
+		}
+		counts[author] = n
+	}
+	return counts, rows.Err()
+}
+
 // Named teams
 
 func (s *Store) CreateTeam(name string) error {

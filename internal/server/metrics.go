@@ -101,8 +101,34 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	teamNames := make([]string, 0, len(stats))
+	// Cumulative merged-PR counts, attributed to the author's team(s) the same
+	// way the WIP gauges are. Throughput is derived in Grafana via rate()/increase().
+	mergedByAuthor, err := s.store.MergedPRCountsByAuthor()
+	if err != nil {
+		log.Printf("metrics: merged counts: %v", err)
+		http.Error(w, "internal error", 500)
+		return
+	}
+	mergedByTeam := map[string]int{}
+	for author, n := range mergedByAuthor {
+		prTeams := authorTeams[author]
+		if len(prTeams) == 0 {
+			prTeams = []string{unassignedTeam}
+		}
+		for _, team := range prTeams {
+			mergedByTeam[team] += n
+		}
+	}
+
+	teamSet := map[string]bool{}
 	for name := range stats {
+		teamSet[name] = true
+	}
+	for name := range mergedByTeam {
+		teamSet[name] = true
+	}
+	teamNames := make([]string, 0, len(teamSet))
+	for name := range teamSet {
 		teamNames = append(teamNames, name)
 	}
 	sort.Strings(teamNames)
@@ -148,6 +174,11 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(&b, "reviews_wip_pr_avg_age_seconds{team=%q} %d\n", escapeLabel(name), avg)
 	}
 
+	emitCounter(&b, "reviews_merged_prs_total", "Cumulative PRs merged since tracking began, attributed to the author's team(s)")
+	for _, name := range teamNames {
+		fmt.Fprintf(&b, "reviews_merged_prs_total{team=%q} %d\n", escapeLabel(name), mergedByTeam[name])
+	}
+
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
 }
@@ -155,6 +186,11 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 func emitGauge(b *strings.Builder, name, help string) {
 	fmt.Fprintf(b, "# HELP %s %s\n", name, help)
 	fmt.Fprintf(b, "# TYPE %s gauge\n", name)
+}
+
+func emitCounter(b *strings.Builder, name, help string) {
+	fmt.Fprintf(b, "# HELP %s %s\n", name, help)
+	fmt.Fprintf(b, "# TYPE %s counter\n", name)
 }
 
 // escapeLabel returns the label value with Prometheus-required escapes applied.
