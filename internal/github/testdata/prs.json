@@ -1,0 +1,66 @@
+{
+  "data": {
+    "repo0": {
+      "pullRequests": {
+        "nodes": [
+          {
+            "number": 42,
+            "title": "SLIDE-1234: fix the thing",
+            "url": "https://github.com/slidehq/cloud/pull/42",
+            "isDraft": false,
+            "createdAt": "2025-01-01T10:20:30Z",
+            "updatedAt": "2025-01-05T12:34:56Z",
+            "additions": 120,
+            "deletions": 45,
+            "author": { "login": "alice", "avatarUrl": "https://avatars.example/u/alice" },
+            "reviewDecision": "CHANGES_REQUESTED",
+            "commits": {
+              "nodes": [
+                { "commit": { "committedDate": "2025-01-04T09:00:00Z", "statusCheckRollup": { "state": "SUCCESS" } } }
+              ]
+            },
+            "latestReviews": {
+              "nodes": [
+                { "author": { "login": "carol" }, "state": "CHANGES_REQUESTED", "submittedAt": "2025-01-03T11:00:00Z" }
+              ]
+            },
+            "reviews": {
+              "nodes": [
+                { "author": { "login": "carol" }, "state": "CHANGES_REQUESTED", "submittedAt": "2025-01-03T11:00:00Z" },
+                { "author": { "login": "bob" }, "state": "COMMENTED", "submittedAt": "2025-01-03T10:00:00Z" }
+              ]
+            },
+            "comments": {
+              "nodes": [
+                { "author": { "login": "dave" }, "createdAt": "2025-01-02T08:30:00Z" },
+                { "author": null, "createdAt": "2025-01-03T09:00:00Z" }
+              ]
+            }
+          },
+          {
+            "number": 43,
+            "title": "no ticket here",
+            "url": "https://github.com/slidehq/cloud/pull/43",
+            "isDraft": true,
+            "createdAt": "2025-01-02T00:00:00Z",
+            "updatedAt": "2025-01-02T00:00:00Z",
+            "additions": 0,
+            "deletions": 0,
+            "author": null,
+            "reviewDecision": null,
+            "commits": {
+              "nodes": [
+                { "commit": { "committedDate": "2025-01-02T00:00:00Z", "statusCheckRollup": null } }
+              ]
+            },
+            "latestReviews": { "nodes": [] },
+            "reviews": { "nodes": [] },
+            "comments": { "nodes": [] },
+            "bodyHTML": "<p>unknown extra field must be ignored</p>"
+          }
+        ]
+      }
+    },
+    "repo1": null
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "data": {
+    "repo0": {
+      "pullRequests": {
+        "nodes": [
+          { "number": 900, "mergedAt": "2025-01-06T10:00:00Z", "author": { "login": "carol" } },
+          { "number": 901, "mergedAt": "2025-01-07T11:00:00Z", "author": null }
+        ]
+      }
+    },
+    "repo1": null
+  }
+}
