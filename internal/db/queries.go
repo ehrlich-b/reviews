@@ -30,14 +30,24 @@ type PullRequest struct {
 	Additions            int
 	Deletions            int
 	SyncedAt             string
+	HeadSHA              *string
+}
+
+type ReviewState struct {
+	Repo       string
+	Number     int
+	HeadSHA    string
+	Verdict    string
+	Notes      *string
+	ReviewedAt string
 }
 
 func (s *Store) UpsertPR(pr *PullRequest) error {
 	_, err := s.db.Exec(`INSERT INTO pull_requests
 		(repo, number, title, author, author_avatar, url, draft, comment_count, created_at, updated_at,
 		 ticket_key, ci_status, review_status, triage_bucket, triage_reason,
-		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at, head_sha)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(repo, number) DO UPDATE SET
 			title=excluded.title, author=excluded.author, author_avatar=excluded.author_avatar,
 			url=excluded.url, draft=excluded.draft, comment_count=excluded.comment_count,
@@ -47,12 +57,12 @@ func (s *Store) UpsertPR(pr *PullRequest) error {
 			last_commit_at=excluded.last_commit_at, last_review_activity_at=excluded.last_review_activity_at,
 			approvers=excluded.approvers, engaged_users=excluded.engaged_users,
 			additions=excluded.additions, deletions=excluded.deletions,
-			synced_at=excluded.synced_at`,
+			synced_at=excluded.synced_at, head_sha=excluded.head_sha`,
 		pr.Repo, pr.Number, pr.Title, pr.Author, pr.AuthorAvatar, pr.URL,
 		pr.Draft, pr.CommentCount, pr.CreatedAt, pr.UpdatedAt,
 		pr.TicketKey, pr.CIStatus, pr.ReviewStatus, pr.TriageBucket, pr.TriageReason,
 		pr.LastCommitAt, pr.LastReviewActivityAt, pr.Approvers, pr.EngagedUsers,
-		pr.Additions, pr.Deletions, pr.SyncedAt)
+		pr.Additions, pr.Deletions, pr.SyncedAt, pr.HeadSHA)
 	if err != nil {
 		return fmt.Errorf("upsert PR: %w", err)
 	}
@@ -140,7 +150,7 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 	rows, err := s.db.Query(`SELECT id, repo, number, title, author, author_avatar, url, draft,
 		comment_count, created_at, updated_at, ticket_key, ci_status, review_status, triage_bucket,
 		triage_reason, last_commit_at, last_review_activity_at, approvers, engaged_users,
-		additions, deletions, synced_at
+		additions, deletions, synced_at, head_sha
 		FROM pull_requests ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list PRs: %w", err)
@@ -154,13 +164,87 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 			&pr.AuthorAvatar, &pr.URL, &pr.Draft, &pr.CommentCount, &pr.CreatedAt, &pr.UpdatedAt,
 			&pr.TicketKey, &pr.CIStatus, &pr.ReviewStatus, &pr.TriageBucket,
 			&pr.TriageReason, &pr.LastCommitAt, &pr.LastReviewActivityAt,
-			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt)
+			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt, &pr.HeadSHA)
 		if err != nil {
 			return nil, fmt.Errorf("scan PR: %w", err)
 		}
 		prs = append(prs, pr)
 	}
 	return prs, nil
+}
+
+// Review state (last human review per PR, keyed by head SHA)
+
+func (s *Store) RecordReview(repo string, number int, headSHA, verdict, notes, reviewedAt string) error {
+	_, err := s.db.Exec(`INSERT INTO review_state (repo, number, head_sha, verdict, notes, reviewed_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(repo, number) DO UPDATE SET
+			head_sha=excluded.head_sha, verdict=excluded.verdict, notes=excluded.notes,
+			reviewed_at=excluded.reviewed_at`,
+		repo, number, headSHA, verdict, notes, reviewedAt)
+	if err != nil {
+		return fmt.Errorf("record review: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) GetReviewState(repo string, number int) (*ReviewState, error) {
+	rs := &ReviewState{}
+	err := s.db.QueryRow(`SELECT repo, number, head_sha, verdict, notes, reviewed_at
+		FROM review_state WHERE repo = ? AND number = ?`, repo, number).
+		Scan(&rs.Repo, &rs.Number, &rs.HeadSHA, &rs.Verdict, &rs.Notes, &rs.ReviewedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get review state: %w", err)
+	}
+	return rs, nil
+}
+
+func (s *Store) ListReviewStates() ([]*ReviewState, error) {
+	rows, err := s.db.Query(`SELECT repo, number, head_sha, verdict, notes, reviewed_at
+		FROM review_state ORDER BY repo, number`)
+	if err != nil {
+		return nil, fmt.Errorf("list review states: %w", err)
+	}
+	defer rows.Close()
+	var states []*ReviewState
+	for rows.Next() {
+		rs := &ReviewState{}
+		if err := rows.Scan(&rs.Repo, &rs.Number, &rs.HeadSHA, &rs.Verdict, &rs.Notes, &rs.ReviewedAt); err != nil {
+			return nil, fmt.Errorf("scan review state: %w", err)
+		}
+		states = append(states, rs)
+	}
+	return states, rows.Err()
+}
+
+// ReviewStaleness maps "repo#number" to a staleness verdict for every PR:
+// unreviewed, current, changed, or unknown. Computed in a single query.
+func (s *Store) ReviewStaleness() (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT p.repo || '#' || p.number,
+			CASE
+				WHEN r.repo IS NULL THEN 'unreviewed'
+				WHEN p.head_sha IS NULL THEN 'unknown'
+				WHEN r.head_sha = p.head_sha THEN 'current'
+				ELSE 'changed'
+			END
+		FROM pull_requests p
+		LEFT JOIN review_state r ON r.repo = p.repo AND r.number = p.number`)
+	if err != nil {
+		return nil, fmt.Errorf("review staleness: %w", err)
+	}
+	defer rows.Close()
+	result := map[string]string{}
+	for rows.Next() {
+		var key, state string
+		if err := rows.Scan(&key, &state); err != nil {
+			return nil, fmt.Errorf("scan review staleness: %w", err)
+		}
+		result[key] = state
+	}
+	return result, rows.Err()
 }
 
 // Merged PRs (cumulative throughput tracking)
