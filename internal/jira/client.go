@@ -6,8 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+const maxKeysPerRequest = 100
+
+var keyRe = regexp.MustCompile(`^[A-Z]+-\d+$`)
 
 type Issue struct {
 	Key         string
@@ -37,12 +42,34 @@ func (c *Client) FetchIssues(keys []string) (map[string]*Issue, error) {
 		return nil, nil
 	}
 
-	// Build JQL: key in (SLIDE-1234, SLIDE-5678)
-	quoted := make([]string, len(keys))
-	for i, k := range keys {
-		quoted[i] = k
+	// Validate every key against the ticket-key shape before building any JQL.
+	for _, k := range keys {
+		if !keyRe.MatchString(k) {
+			return nil, fmt.Errorf("jira key: invalid %q", k)
+		}
 	}
-	jql := "key in (" + strings.Join(quoted, ",") + ")"
+
+	// Jira caps results at 100 per request, so chunk the key list.
+	issues := make(map[string]*Issue)
+	for start := 0; start < len(keys); start += maxKeysPerRequest {
+		end := start + maxKeysPerRequest
+		if end > len(keys) {
+			end = len(keys)
+		}
+		got, err := c.fetchChunk(keys[start:end])
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range got {
+			issues[k] = v
+		}
+	}
+	return issues, nil
+}
+
+func (c *Client) fetchChunk(keys []string) (map[string]*Issue, error) {
+	// Build JQL: key in (SLIDE-1234, SLIDE-5678)
+	jql := "key in (" + strings.Join(keys, ",") + ")"
 
 	u := c.baseURL + "/rest/api/3/search?jql=" + url.QueryEscape(jql) +
 		"&fields=summary,status,parent&maxResults=" + fmt.Sprintf("%d", len(keys))
