@@ -29,6 +29,15 @@ func (s *Syncer) SetJiraClient(c *jira.Client) {
 	s.jira = c
 }
 
+// IsPullRequestOpen checks the current GitHub state for a reminder candidate.
+func (s *Syncer) IsPullRequestOpen(repo string, number int) (bool, error) {
+	open, err := s.gh.IsPullRequestOpen(repo, number)
+	if err != nil {
+		return false, fmt.Errorf("check pull request %s#%d: %w", repo, number, err)
+	}
+	return open, nil
+}
+
 type Summary struct {
 	Repos       int
 	Total       int

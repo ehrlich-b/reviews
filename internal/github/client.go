@@ -24,7 +24,7 @@ func NewClient(token string) *Client {
 }
 
 type graphQLRequest struct {
-	Query     string                 `json:"query"`
+	Query     string         `json:"query"`
 	Variables map[string]any `json:"variables,omitempty"`
 }
 
@@ -89,6 +89,35 @@ func (c *Client) ViewerLogin() (string, error) {
 		return "", fmt.Errorf("viewer login: %w", err)
 	}
 	return result.Viewer.Login, nil
+}
+
+// IsPullRequestOpen checks the current pull request state instead of relying on
+// a previously fetched repository listing.
+func (c *Client) IsPullRequestOpen(repo string, number int) (bool, error) {
+	owner, name, ok := splitRepo(repo)
+	if !ok {
+		return false, fmt.Errorf("invalid repo format: %s", repo)
+	}
+
+	query := fmt.Sprintf(`{
+		repository(owner: %q, name: %q) {
+			pullRequest(number: %d) { state }
+		}
+	}`, owner, name, number)
+	var result struct {
+		Repository *struct {
+			PullRequest *struct {
+				State string `json:"state"`
+			} `json:"pullRequest"`
+		} `json:"repository"`
+	}
+	if err := c.do(query, nil, &result); err != nil {
+		return false, fmt.Errorf("get pull request %s#%d: %w", repo, number, err)
+	}
+	if result.Repository == nil || result.Repository.PullRequest == nil {
+		return false, nil
+	}
+	return result.Repository.PullRequest.State == "OPEN", nil
 }
 
 func (c *Client) DiscoverRepos(orgs []string) ([]string, error) {

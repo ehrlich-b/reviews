@@ -26,18 +26,20 @@ import (
 var templatesFS embed.FS
 
 type Server struct {
-	store  *db.Store
-	mux    *http.ServeMux
-	tmpl   *template.Template
-	syncer *reviewsync.Syncer
-	orgs   []string
+	store      *db.Store
+	mux        *http.ServeMux
+	tmpl       *template.Template
+	syncer     *reviewsync.Syncer
+	prVerifier pullRequestVerifier
+	orgs       []string
 
-	adminToken  string
-	slackClient *slack.Client
+	adminToken       string
+	slackClient      slackClient
 	nagEnabled       bool
 	nagDryRun        bool
 	nagThresholdDays int
 	jiraBaseURL      string
+	clock            func() time.Time
 
 	syncMu           gosync.Mutex
 	lastSyncComplete time.Time
@@ -46,6 +48,15 @@ type Server struct {
 
 	slackCacheMu gosync.RWMutex
 	slackCache   []slack.SlackUser
+}
+
+type pullRequestVerifier interface {
+	IsPullRequestOpen(repo string, number int) (bool, error)
+}
+
+type slackClient interface {
+	SendDM(userID, text string) error
+	ListUsers() ([]slack.SlackUser, error)
 }
 
 type Config struct {
@@ -98,21 +109,24 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 	tmpl := template.Must(template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/*.html"))
 
 	s := &Server{
-		store:       store,
-		mux:         http.NewServeMux(),
-		tmpl:        tmpl,
-		syncer:      syncer,
-		orgs:        orgs,
-		adminToken:  cfg.AdminToken,
-		slackClient: cfg.SlackClient,
+		store:            store,
+		mux:              http.NewServeMux(),
+		tmpl:             tmpl,
+		syncer:           syncer,
+		orgs:             orgs,
+		adminToken:       cfg.AdminToken,
 		nagEnabled:       cfg.NagEnabled,
 		nagDryRun:        cfg.NagDryRun,
 		nagThresholdDays: cfg.NagThresholdDays,
 		jiraBaseURL:      cfg.JiraBaseURL,
 	}
+	if cfg.SlackClient != nil {
+		s.slackClient = cfg.SlackClient
+	}
 	s.routes()
 
 	if syncer != nil {
+		s.prVerifier = syncer
 		s.syncRunning = true
 		go func() {
 			log.Printf("running initial sync...")
@@ -507,7 +521,6 @@ func (s *Server) handleAdminRemoveSlack(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(204)
 }
 
-
 func (s *Server) handleAdminSlackMappings(w http.ResponseWriter, r *http.Request) {
 	mappings, err := s.store.ListSlackMappings()
 	if err != nil {
@@ -569,8 +582,16 @@ func (s *Server) nagLoop() {
 	}
 }
 
+func (s *Server) now() time.Time {
+	if s.clock != nil {
+		return s.clock()
+	}
+	return time.Now()
+}
+
 func (s *Server) runNag() {
 	dryRun := s.nagDryRun || s.slackClient == nil
+	runAt := s.now()
 
 	prs, err := s.store.ListPRs()
 	if err != nil {
@@ -600,13 +621,26 @@ func (s *Server) runNag() {
 			continue
 		}
 		created, err := time.Parse(time.RFC3339, pr.CreatedAt)
-		if err != nil || time.Since(created) < threshold {
+		if err != nil || runAt.Sub(created) < threshold {
 			continue
 		}
 		authorPRs[pr.Author] = append(authorPRs[pr.Author], pr)
 	}
 
-	nagCount := 0
+	if len(authorPRs) == 0 {
+		return
+	}
+	if s.prVerifier == nil {
+		log.Printf("nag: no pull request verifier configured")
+		return
+	}
+
+	type nagTarget struct {
+		author   string
+		mapping  db.SlackMapping
+		filtered []*db.PullRequest
+	}
+	var targets []nagTarget
 	for author, prList := range authorPRs {
 		mapping, ok := mappingByUser[author]
 		if !ok {
@@ -619,7 +653,7 @@ func (s *Server) runNag() {
 			log.Printf("nag: bad timezone %q for %s: %v", mapping.Timezone, author, err)
 			continue
 		}
-		now := time.Now().In(loc)
+		now := runAt.In(loc)
 		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
 			continue
 		}
@@ -630,7 +664,11 @@ func (s *Server) runNag() {
 		// Check if already nagged today (per-author, not per-PR)
 		authorKey := "author:" + author
 		today := now.Format("2006-01-02")
-		lastNag, _ := s.store.GetLastNag(authorKey)
+		lastNag, err := s.store.GetLastNag(authorKey)
+		if err != nil {
+			log.Printf("nag: get last nag for %s: %v", author, err)
+			continue
+		}
 		if lastNag != "" {
 			nagTime, err := time.Parse(time.RFC3339, lastNag)
 			if err == nil && nagTime.In(loc).Format("2006-01-02") == today {
@@ -642,7 +680,7 @@ func (s *Server) runNag() {
 		var nagAge time.Duration
 		if lastNag != "" {
 			if t, err := time.Parse(time.RFC3339, lastNag); err == nil {
-				nagAge = time.Since(t)
+				nagAge = runAt.Sub(t)
 			}
 		}
 		var filtered []*db.PullRequest
@@ -655,15 +693,34 @@ func (s *Server) runNag() {
 		if len(filtered) == 0 {
 			continue
 		}
+		targets = append(targets, nagTarget{author: author, mapping: mapping, filtered: filtered})
+	}
 
+	nagCount := 0
+	for _, target := range targets {
+		var openPRs []*db.PullRequest
+		for _, pr := range target.filtered {
+			open, err := s.prVerifier.IsPullRequestOpen(pr.Repo, pr.Number)
+			if err != nil {
+				log.Printf("nag: verify %s#%d: %v", pr.Repo, pr.Number, err)
+				return
+			}
+			if open {
+				openPRs = append(openPRs, pr)
+			}
+		}
+		if len(openPRs) == 0 {
+			continue
+		}
+		target.filtered = openPRs
 		// Build message
 		var lines []string
-		lines = append(lines, fmt.Sprintf("You have %d PRs open for more than %d days:", len(filtered), s.nagThresholdDays))
-		for _, pr := range filtered {
+		lines = append(lines, fmt.Sprintf("You have %d PRs open for more than %d days:", len(target.filtered), s.nagThresholdDays))
+		for _, pr := range target.filtered {
 			line := fmt.Sprintf("  - %s#%d: %s (%s)", shortRepo(pr.Repo), pr.Number, pr.Title, pr.URL)
 			if pr.CreatedAt != "" {
 				if created, err := time.Parse(time.RFC3339, pr.CreatedAt); err == nil {
-					days := int(time.Since(created).Hours() / 24)
+					days := int(runAt.Sub(created).Hours() / 24)
 					if days >= s.nagThresholdDays*2 {
 						line += fmt.Sprintf(" (open for %d days)", days)
 					}
@@ -674,17 +731,20 @@ func (s *Server) runNag() {
 		msg := strings.Join(lines, "\n")
 
 		// Record BEFORE sending — if Slack fails we skip for the day rather than risk turbo-blasting
-		naggedAt := time.Now().UTC().Format(time.RFC3339)
-		s.store.SetLastNag(authorKey, naggedAt)
+		naggedAt := runAt.UTC().Format(time.RFC3339)
+		if err := s.store.SetLastNag("author:"+target.author, naggedAt); err != nil {
+			log.Printf("nag: record reminder for %s: %v", target.author, err)
+			continue
+		}
 
 		if dryRun {
-			log.Printf("nag [dry-run] would DM %s (%s): %s", author, mapping.Timezone, msg)
+			log.Printf("nag [dry-run] would DM %s (%s): %s", target.author, target.mapping.Timezone, msg)
 		} else {
-			if err := s.slackClient.SendDM(mapping.SlackUserID, msg); err != nil {
-				log.Printf("nag: send DM to %s failed (will retry tomorrow): %v", author, err)
+			if err := s.slackClient.SendDM(target.mapping.SlackUserID, msg); err != nil {
+				log.Printf("nag: send DM to %s failed (will retry tomorrow): %v", target.author, err)
 				continue
 			}
-			log.Printf("nag: sent DM to %s (%d PRs)", author, len(filtered))
+			log.Printf("nag: sent DM to %s (%d PRs)", target.author, len(target.filtered))
 		}
 		nagCount++
 	}
