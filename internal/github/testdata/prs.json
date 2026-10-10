@@ -5,6 +5,7 @@
         "nodes": [
           {
             "number": 42,
+            "headRefOid": "fixture-head-42",
             "title": "SLIDE-1234: fix the thing",
             "url": "https://github.com/slidehq/cloud/pull/42",
             "isDraft": false,

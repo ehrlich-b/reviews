@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
+	"time"
 )
 
 const graphQLEndpoint = "https://api.github.com/graphql"
@@ -19,45 +19,59 @@ type Client struct {
 func NewClient(token string) *Client {
 	return &Client{
 		token:      token,
-		httpClient: &http.Client{},
+		httpClient: &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
 type graphQLRequest struct {
-	Query     string                 `json:"query"`
+	Query     string         `json:"query"`
 	Variables map[string]any `json:"variables,omitempty"`
 }
 
 type graphQLError struct {
 	Message string `json:"message"`
+	Path    []any  `json:"path"`
 }
 
 func (c *Client) do(query string, variables map[string]any, result any) error {
+	gqlErrors, err := c.doWithErrors(query, variables, result)
+	if err != nil {
+		return err
+	}
+	if len(gqlErrors) > 0 {
+		return fmt.Errorf("graphql: %s", gqlErrors[0].Message)
+	}
+	return nil
+}
+
+// doWithErrors preserves partial GraphQL data and its error paths so callers
+// can distinguish a failed repository from healthy aliases in the same batch.
+func (c *Client) doWithErrors(query string, variables map[string]any, result any) ([]graphQLError, error) {
 	body, err := json.Marshal(graphQLRequest{Query: query, Variables: variables})
 	if err != nil {
-		return fmt.Errorf("marshal request: %w", err)
+		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
 	req, err := http.NewRequest("POST", graphQLEndpoint, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("create request: %w", err)
+		return nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Authorization", "bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("http request: %w", err)
+		return nil, fmt.Errorf("http request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("read response: %w", err)
+		return nil, fmt.Errorf("read response: %w", err)
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("github api: %d %s", resp.StatusCode, string(respBody))
+		return nil, fmt.Errorf("github api: %d %s", resp.StatusCode, string(respBody))
 	}
 
 	var envelope struct {
@@ -65,17 +79,20 @@ func (c *Client) do(query string, variables map[string]any, result any) error {
 		Errors []graphQLError  `json:"errors"`
 	}
 	if err := json.Unmarshal(respBody, &envelope); err != nil {
-		return fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("decode response: %w", err)
 	}
-	if len(envelope.Errors) > 0 && len(envelope.Data) == 0 {
-		return fmt.Errorf("graphql: %s", envelope.Errors[0].Message)
+	if len(envelope.Data) == 0 || string(envelope.Data) == "null" {
+		if len(envelope.Errors) > 0 {
+			return envelope.Errors, fmt.Errorf("graphql: %s", envelope.Errors[0].Message)
+		}
+		return nil, fmt.Errorf("graphql: missing data")
 	}
 	if result != nil {
 		if err := json.Unmarshal(envelope.Data, result); err != nil {
-			return fmt.Errorf("decode data: %w", err)
+			return envelope.Errors, fmt.Errorf("decode data: %w", err)
 		}
 	}
-	return nil
+	return envelope.Errors, nil
 }
 
 func (c *Client) ViewerLogin() (string, error) {
@@ -184,8 +201,7 @@ func (c *Client) DiscoverRepos(orgs []string) ([]string, error) {
 			}
 
 			if err := c.do(query, nil, &result); err != nil {
-				log.Printf("search org %s: %v", org, err)
-				break
+				return repos, fmt.Errorf("search org %s: %w", org, err)
 			}
 
 			for _, node := range result.Search.Nodes {

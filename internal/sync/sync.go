@@ -2,6 +2,7 @@ package sync
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -16,12 +17,19 @@ import (
 var ticketRe = regexp.MustCompile(`[A-Z]+-\d+`)
 
 type Syncer struct {
-	gh    *github.Client
+	gh    githubSource
 	store *db.Store
 	jira  *jira.Client
 }
 
-func New(gh *github.Client, store *db.Store) *Syncer {
+type githubSource interface {
+	ViewerLogin() (string, error)
+	DiscoverRepos([]string) ([]string, error)
+	FetchRepoPRs([]string) (map[string]github.RepoSnapshot, error)
+	FetchMergedPRs([]string) (map[string][]github.MergedPRNode, error)
+}
+
+func New(gh githubSource, store *db.Store) *Syncer {
 	return &Syncer{gh: gh, store: store}
 }
 
@@ -36,35 +44,45 @@ type Summary struct {
 	AuthorCourt int
 	Approved    int
 	Skipped     int
+	Complete    int
+	Partial     int
+	Unavailable int
 }
 
 func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
+	prev, err := s.store.ListSyncedRepos()
+	if err != nil {
+		return nil, fmt.Errorf("list synced repos: %w", err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
 	viewer, err := s.gh.ViewerLogin()
 	if err != nil {
-		return nil, fmt.Errorf("get viewer: %w", err)
+		return nil, errors.Join(fmt.Errorf("get viewer: %w", err), s.markUnavailable(prev, now, err))
 	}
 	log.Printf("syncing as %s", viewer)
 
 	repos, err := s.gh.DiscoverRepos(orgs)
 	if err != nil {
-		return nil, fmt.Errorf("discover repos: %w", err)
+		return nil, errors.Join(fmt.Errorf("discover repos: %w", err), s.markUnavailable(prev, now, err))
 	}
 
-	// Prune repos no longer in discovery (e.g. switched org, repo deleted)
-	prev, err := s.store.ListSyncedRepos()
-	if err != nil {
-		return nil, fmt.Errorf("list synced repos: %w", err)
-	}
-	discovered := map[string]bool{}
+	// Discovery only lists repos with open PRs and can lose visibility. Re-fetch
+	// tracked repos directly; disappearance alone is never evidence of closure.
+	seen := map[string]bool{}
+	var requested []string
 	for _, r := range repos {
-		discovered[r] = true
-	}
-	for _, r := range prev {
-		if !discovered[r] {
-			s.store.PrunePRs(r, nil)
-			s.store.DeleteSyncState(r)
+		if !seen[r] {
+			requested = append(requested, r)
+			seen[r] = true
 		}
 	}
+	for _, r := range prev {
+		if !seen[r] {
+			requested = append(requested, r)
+			seen[r] = true
+		}
+	}
+	repos = requested
 
 	if len(repos) == 0 {
 		log.Printf("no repos to sync")
@@ -72,22 +90,29 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 	}
 	log.Printf("syncing %d repos", len(repos))
 
-	allPRs, err := s.gh.FetchRepoPRs(repos)
-	if err != nil {
-		return nil, fmt.Errorf("fetch PRs: %w", err)
-	}
-
-	now := time.Now().UTC().Format(time.RFC3339)
+	snapshots, fetchErr := s.gh.FetchRepoPRs(repos)
 	sum := &Summary{Repos: len(repos)}
 
-	for repo, prs := range allPRs {
-		var openNumbers []int
-		for _, pr := range prs {
-			openNumbers = append(openNumbers, pr.Number)
+	for _, repo := range repos {
+		snapshot, ok := snapshots[repo]
+		if !ok {
+			snapshot = github.RepoSnapshot{Status: github.SnapshotUnavailable, Err: fmt.Errorf("snapshot omitted")}
+			fetchErr = errors.Join(fetchErr, fmt.Errorf("%s: %w", repo, snapshot.Err))
+		}
+		var rows []*db.PullRequest
+		for _, pr := range snapshot.PRs {
 			row := classify(pr, "", repo, now)
-			if err := s.store.UpsertPR(row); err != nil {
-				return nil, fmt.Errorf("upsert %s#%d: %w", repo, pr.Number, err)
-			}
+			rows = append(rows, row)
+		}
+		var fetchError *string
+		if snapshot.Err != nil {
+			message := snapshot.Err.Error()
+			fetchError = &message
+		}
+		if err := s.store.ApplyRepoSnapshot(repo, rows, string(snapshot.Status), now, fetchError); err != nil {
+			return nil, fmt.Errorf("save snapshot %s: %w", repo, err)
+		}
+		for _, row := range rows {
 			// Track everyone who's authored or engaged on a PR we've seen
 			if row.Author != "" {
 				s.store.AddKnownAuthor(row.Author)
@@ -100,35 +125,36 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 					}
 				}
 			}
-			sum.Total++
-			switch row.TriageBucket {
-			case "needs_review":
-				sum.NeedsReview++
-			case "author_court":
-				sum.AuthorCourt++
-			case "approved":
-				sum.Approved++
-			case "skipped":
-				sum.Skipped++
-			}
 		}
-		if err := s.store.PrunePRs(repo, openNumbers); err != nil {
-			return nil, fmt.Errorf("prune %s: %w", repo, err)
-		}
-		if err := s.store.SetSyncState(repo, now); err != nil {
-			return nil, fmt.Errorf("sync state %s: %w", repo, err)
+		switch snapshot.Status {
+		case github.SnapshotComplete:
+			sum.Complete++
+		case github.SnapshotPartial:
+			sum.Partial++
+		case github.SnapshotUnavailable:
+			sum.Unavailable++
 		}
 
 		if verbose {
-			log.Printf("  %s: %d open PRs", repo, len(prs))
+			log.Printf("  %s: %s snapshot, %d observed PRs", repo, snapshot.Status, len(snapshot.PRs))
 		}
 	}
 
-	// Clean up repos that were requested but not returned (deleted/inaccessible)
-	for _, r := range repos {
-		if _, ok := allPRs[r]; !ok {
-			s.store.PrunePRs(r, nil)
-			s.store.DeleteSyncState(r)
+	stored, err := s.store.ListPRs()
+	if err != nil {
+		return nil, fmt.Errorf("list saved PRs: %w", err)
+	}
+	for _, row := range stored {
+		sum.Total++
+		switch row.TriageBucket {
+		case "needs_review":
+			sum.NeedsReview++
+		case "author_court":
+			sum.AuthorCourt++
+		case "approved":
+			sum.Approved++
+		case "skipped":
+			sum.Skipped++
 		}
 	}
 
@@ -156,7 +182,18 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 		s.syncJira(now)
 	}
 
-	return sum, nil
+	return sum, fetchErr
+}
+
+func (s *Syncer) markUnavailable(repos []string, attemptedAt string, cause error) error {
+	message := cause.Error()
+	var failures []error
+	for _, repo := range repos {
+		if err := s.store.ApplyRepoSnapshot(repo, nil, "unavailable", attemptedAt, &message); err != nil {
+			failures = append(failures, fmt.Errorf("mark %s unavailable: %w", repo, err))
+		}
+	}
+	return errors.Join(failures...)
 }
 
 func (s *Syncer) syncJira(syncedAt string) {
@@ -220,6 +257,9 @@ func classify(pr github.PullRequestNode, viewer, repo, syncedAt string) *db.Pull
 		CreatedAt:    pr.CreatedAt,
 		UpdatedAt:    pr.UpdatedAt,
 		SyncedAt:     syncedAt,
+	}
+	if pr.HeadRefOid != "" {
+		row.HeadSHA = &pr.HeadRefOid
 	}
 
 	// Ticket key

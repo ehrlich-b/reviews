@@ -59,6 +59,9 @@ func TestDecodeRepoPRsFixture(t *testing.T) {
 
 	// Full-field mapping on the rich node.
 	n0 := nodes[0]
+	if n0.HeadRefOid != "fixture-head-42" {
+		t.Errorf("headRefOid = %q, want fixture-head-42", n0.HeadRefOid)
+	}
 	if n0.Number != 42 {
 		t.Errorf("number = %d, want 42", n0.Number)
 	}
