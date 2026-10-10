@@ -33,6 +33,16 @@ Open http://localhost:8080
 - Filters: hide drafts, hide approved, hide failing CI, repo filter
 - Auto-syncs every 10 minutes
 
+Open PRs are fetched across all cursor pages. Each repo's latest snapshot is
+recorded as complete, partial, or unavailable. Only a complete snapshot can
+remove cached PRs that have closed. Failed or incomplete fetches retain cached
+rows with a stale badge and a repo warning; the last complete sync time stays
+visible. Previously tracked repos are checked directly even when discovery no
+longer lists them. A successful refresh clears the stale badges.
+
+The fetched head SHA also tracks whether a recorded local review is current,
+outdated after a push, or unknown when the head SHA is unavailable.
+
 ## Usage
 
 ```

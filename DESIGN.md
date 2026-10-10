@@ -84,7 +84,9 @@ SQLite at `~/.reviews/reviews.db`.
 
 ### pull_requests
 
-One row per open PR. Deleted when a PR is closed/merged (absent from sync response).
+One cached row per open PR. Deleted only when absent from a complete, paginated
+repository snapshot. Partial or unavailable snapshots retain last-known rows
+and mark the repository stale. Discovery absence alone never permits deletion.
 
 ```sql
 CREATE TABLE pull_requests (
@@ -116,13 +118,18 @@ CREATE TABLE pull_requests (
 
 ### sync_state
 
-Tracks when each repo was last synced.
+Tracks the last complete sync and the status of the latest fetch attempt for
+each repo. Status is complete, partial, or unavailable; a failed attempt never
+advances the last complete sync time.
 
 ```sql
 CREATE TABLE sync_state (
     repo TEXT PRIMARY KEY,
     last_sync TEXT NOT NULL,         -- ISO 8601
-    etag TEXT                        -- GitHub conditional request
+    etag TEXT,                       -- GitHub conditional request
+    snapshot_status TEXT NOT NULL DEFAULT 'unavailable',
+    last_attempt TEXT,               -- latest fetch attempt, successful or not
+    sync_error TEXT
 );
 ```
 
@@ -159,18 +166,25 @@ This is the same heuristic as `pr-triage.sh` from the existing CLI tooling, tran
 
 ## Sync Model
 
-GitHub GraphQL API with PAT auth (`Authorization: bearer xxx`). One query per repo gets all open PRs with full triage data. Batch repos with aliases to minimize round trips.
+GitHub GraphQL API with PAT auth (`Authorization: bearer xxx`). Fetch open PRs
+in cursor pages of 50, batching up to five repos with aliases. Each repo follows
+its own cursor until `hasNextPage` is false. Missing or malformed page data,
+GraphQL errors, and failed requests leave a partial or unavailable snapshot.
+Observed PRs are saved, last-known rows are retained, and pruning is allowed
+only for a complete snapshot. Each repo's rows and snapshot status are saved in
+one transaction.
 
 ### The Query
 
-One query per repo fetches everything needed for triage:
+Each page fetches the open PR fields needed for triage:
 
 ```graphql
-query($owner: String!, $repo: String!) {
+query($owner: String!, $repo: String!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
-    pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    pullRequests(states: OPEN, first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         number
+        headRefOid
         title
         url
         isDraft
@@ -195,6 +209,7 @@ query($owner: String!, $repo: String!) {
           nodes { author { login } createdAt }
         }
       }
+      pageInfo { hasNextPage endCursor }
     }
   }
 }
@@ -203,14 +218,25 @@ query($owner: String!, $repo: String!) {
 Batch multiple repos in a single request using aliases:
 
 ```graphql
-query {
-  cloud: repository(owner: "slidehq", name: "cloud") { ...prFields }
-  console: repository(owner: "slidehq", name: "console") { ...prFields }
-  agent: repository(owner: "slidehq", name: "agent") { ...prFields }
+query($cloudCursor: String, $consoleCursor: String) {
+  cloud: repository(owner: "slidehq", name: "cloud") {
+    pullRequests(states: OPEN, first: 50, after: $cloudCursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes { ...prFields }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+  console: repository(owner: "slidehq", name: "console") {
+    pullRequests(states: OPEN, first: 50, after: $consoleCursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes { ...prFields }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
 }
 ```
 
-20 repos = ~4-5 API calls (batching ~5 repos per query to stay under GraphQL complexity limits). Triage classification runs on the response, results stored in SQLite.
+The `prFields` fragment is on PullRequest. Twenty repos need four initial
+requests plus continuation requests for repos with more than 50 open PRs.
+Triage classification runs on the response, results stored in SQLite.
 
 ### When sync happens
 
@@ -224,7 +250,10 @@ GraphQL rate limit: 5000 points/hr. Each query costs ~1 point per node requested
 
 ### Repo discovery
 
-On first sync, use GraphQL `viewer { repositories }` to discover all repos the PAT can access. Filter to those with open PRs. Re-discover on each sync cycle.
+On each sync, discover repos with open PRs through viewer repositories or org
+search. Also fetch every previously tracked repo directly, since a repo missing
+from discovery may have no open PRs or may have become inaccessible. Only a
+complete direct fetch can confirm closure.
 
 ### Current user detection
 

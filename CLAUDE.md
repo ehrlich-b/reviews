@@ -54,11 +54,12 @@ make run            # build + ./reviews
 
 - **GraphQL API** (`POST https://api.github.com/graphql`)
 - Auth: `Authorization: bearer $GITHUB_TOKEN`
-- One query per repo gets all open PRs with reviews, comments, commits, CI status
+- Cursor pages fetch all open PRs with reviews, comments, commits, CI status and head SHA
 - Batch repos with GraphQL aliases (~5 per query) to minimize round trips
 - `viewer { login }` for current user detection
 - Sync every 10 minutes in background, manual refresh via UI
 - Rate limit: 5000 points/hr — a full sync is a handful of queries
+- Only complete repo snapshots permit pruning; partial/unavailable snapshots retain stale cached rows
 
 ## Triage Heuristic
 

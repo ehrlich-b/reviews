@@ -119,12 +119,13 @@ func syncCmd(args []string) {
 	}
 
 	sum, err := syncer.Run(*verbose, parseOrgs())
+	if sum != nil {
+		fmt.Printf("%d cached PRs across %d repos: %d needs review, %d author's court, %d approved, %d skipped; snapshots: %d complete, %d partial, %d unavailable\n",
+			sum.Total, sum.Repos, sum.NeedsReview, sum.AuthorCourt, sum.Approved, sum.Skipped, sum.Complete, sum.Partial, sum.Unavailable)
+	}
 	if err != nil {
 		log.Fatalf("sync: %v", err)
 	}
-
-	fmt.Printf("%d PRs across %d repos: %d needs review, %d author's court, %d approved, %d skipped\n",
-		sum.Total, sum.Repos, sum.NeedsReview, sum.AuthorCourt, sum.Approved, sum.Skipped)
 }
 
 func parseOrgs() []string {

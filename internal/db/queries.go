@@ -32,6 +32,7 @@ type PullRequest struct {
 	SyncedAt             string
 	HeadSHA              *string
 	SnapshotStale        bool
+	ReviewFreshness      string
 }
 
 type ReviewState struct {

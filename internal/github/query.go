@@ -24,8 +24,8 @@ fragment prFields on PullRequest {
 	commits(last: 1) {
 		nodes {
 			commit {
-		committedDate
-		statusCheckRollup { state }
+				committedDate
+				statusCheckRollup { state }
 			}
 		}
 	}

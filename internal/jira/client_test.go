@@ -10,6 +10,21 @@ import (
 	"testing"
 )
 
+// Replay HTTP handlers in memory so fixtures never open a socket.
+type handlerTransport struct{ handler http.Handler }
+
+func (f handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	rr := httptest.NewRecorder()
+	f.handler.ServeHTTP(rr, r)
+	return rr.Result(), nil
+}
+
+func fixtureClient(handler http.Handler) *Client {
+	c := NewClient("https://jira.example.test", "e@example.com", "token")
+	c.httpClient.Transport = handlerTransport{handler: handler}
+	return c
+}
+
 func TestFetchIssues_JQL(t *testing.T) {
 	tests := []struct {
 		name string
@@ -31,14 +46,11 @@ func TestFetchIssues_JQL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gotJQL := ""
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := fixtureClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				gotJQL = r.URL.Query().Get("jql")
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprint(w, `{"issues":[]}`)
 			}))
-			defer srv.Close()
-
-			c := NewClient(srv.URL, "e@example.com", "token")
 			if _, err := c.FetchIssues(tt.keys); err != nil {
 				t.Fatalf("FetchIssues: %v", err)
 			}
@@ -60,7 +72,7 @@ func TestFetchIssues_Chunking(t *testing.T) {
 	noRequests := 0
 	maxResults := 0
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c := fixtureClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		noRequests++
@@ -77,9 +89,6 @@ func TestFetchIssues_Chunking(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"issues":[]}`)
 	}))
-	defer srv.Close()
-
-	c := NewClient(srv.URL, "e@example.com", "token")
 	if _, err := c.FetchIssues(keys); err != nil {
 		t.Fatalf("FetchIssues: %v", err)
 	}
@@ -122,14 +131,11 @@ func TestFetchIssues_InvalidKey(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			noRequests := 0
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := fixtureClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				noRequests++
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprint(w, `{"issues":[]}`)
 			}))
-			defer srv.Close()
-
-			c := NewClient(srv.URL, "e@example.com", "token")
 			if _, err := c.FetchIssues(tt.keys); err == nil {
 				t.Fatalf("FetchIssues(%v): expected error, got nil", tt.keys)
 			}

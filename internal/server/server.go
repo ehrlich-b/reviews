@@ -32,8 +32,8 @@ type Server struct {
 	syncer *reviewsync.Syncer
 	orgs   []string
 
-	adminToken  string
-	slackClient *slack.Client
+	adminToken       string
+	slackClient      *slack.Client
 	nagEnabled       bool
 	nagDryRun        bool
 	nagThresholdDays int
@@ -98,13 +98,13 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 	tmpl := template.Must(template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/*.html"))
 
 	s := &Server{
-		store:       store,
-		mux:         http.NewServeMux(),
-		tmpl:        tmpl,
-		syncer:      syncer,
-		orgs:        orgs,
-		adminToken:  cfg.AdminToken,
-		slackClient: cfg.SlackClient,
+		store:            store,
+		mux:              http.NewServeMux(),
+		tmpl:             tmpl,
+		syncer:           syncer,
+		orgs:             orgs,
+		adminToken:       cfg.AdminToken,
+		slackClient:      cfg.SlackClient,
 		nagEnabled:       cfg.NagEnabled,
 		nagDryRun:        cfg.NagDryRun,
 		nagThresholdDays: cfg.NagThresholdDays,
@@ -210,7 +210,7 @@ func (s *Server) runSync() {
 		if sum, err := s.syncer.Run(false, s.orgs); err != nil {
 			log.Printf("sync: %v", err)
 		} else {
-			log.Printf("sync: %d PRs across %d repos", sum.Total, sum.Repos)
+			log.Printf("sync: %d cached PRs across %d repos (%d complete, %d partial, %d unavailable)", sum.Total, sum.Repos, sum.Complete, sum.Partial, sum.Unavailable)
 		}
 
 		s.syncMu.Lock()
@@ -475,8 +475,8 @@ func (s *Server) handleAdminRemoveMember(w http.ResponseWriter, r *http.Request)
 func (s *Server) handleAdminSetSlack(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		GithubUsername string `json:"github_username"`
-		SlackUserID   string `json:"slack_user_id"`
-		Timezone      string `json:"timezone"`
+		SlackUserID    string `json:"slack_user_id"`
+		Timezone       string `json:"timezone"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.GithubUsername == "" || body.SlackUserID == "" {
 		http.Error(w, "bad request", 400)
@@ -506,7 +506,6 @@ func (s *Server) handleAdminRemoveSlack(w http.ResponseWriter, r *http.Request) 
 	}
 	w.WriteHeader(204)
 }
-
 
 func (s *Server) handleAdminSlackMappings(w http.ResponseWriter, r *http.Request) {
 	mappings, err := s.store.ListSlackMappings()
@@ -741,6 +740,8 @@ type dashboardData struct {
 	Teams             []teamInfo
 	AuthorTeams       map[string][]string
 	JiraBaseURL       string
+	SnapshotWarnings  []db.RepoSnapshot
+	StalePRs          int
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -752,6 +753,21 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	prs, err := s.store.ListPRs()
 	if err != nil {
 		log.Printf("list PRs: %v", err)
+		http.Error(w, "internal error", 500)
+		return
+	}
+	freshness, err := s.store.ReviewStaleness()
+	if err != nil {
+		log.Printf("review freshness: %v", err)
+		http.Error(w, "internal error", 500)
+		return
+	}
+	for _, pr := range prs {
+		pr.ReviewFreshness = freshness[fmt.Sprintf("%s#%d", pr.Repo, pr.Number)]
+	}
+	snapshots, err := s.store.ListRepoSnapshots()
+	if err != nil {
+		log.Printf("list repo snapshots: %v", err)
 		http.Error(w, "internal error", 500)
 		return
 	}
@@ -781,6 +797,11 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := buildDashboard(viewer, prs, repoCount, prCount, lastSync, teams, memberships, s.jiraBaseURL, jiraIssues)
+	for _, snapshot := range snapshots {
+		if snapshot.Status != "complete" {
+			data.SnapshotWarnings = append(data.SnapshotWarnings, snapshot)
+		}
+	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.tmpl.ExecuteTemplate(w, "base", data); err != nil {
@@ -813,6 +834,9 @@ func buildDashboard(viewer string, prs []*db.PullRequest, repoCount, prCount int
 	var needsReview []*db.PullRequest
 	var authorsCourt []*db.PullRequest
 	for _, pr := range prs {
+		if pr.SnapshotStale {
+			data.StalePRs++
+		}
 		if viewer != "" && pr.Author == viewer {
 			data.YourPRsCount++
 			switch {
