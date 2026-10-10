@@ -109,12 +109,9 @@ func TestSendDM(t *testing.T) {
 	})
 }
 
-// TestSendDMNonJSONEscapes pins a real defect without fixing it: SendDM builds
-// its request body with fmt.Sprintf %q, which escapes control bytes using Go
-// escapes (\a, \v) that JSON does not recognize. A nag message containing a
-// bell or vertical-tab byte therefore ships a body the real Slack API would
-// reject as malformed. Callers here just prove the body is invalid JSON.
-func TestSendDMNonJSONEscapes(t *testing.T) {
+// TestSendDMEscapesControlBytes checks that control bytes in the message text
+// still produce a body Slack accepts: valid JSON that round-trips the text.
+func TestSendDMEscapesControlBytes(t *testing.T) {
 	var body []byte
 	c := testClient(`{"ok":true}`, func(r *http.Request) { body = readBody(t, r) })
 
@@ -124,12 +121,11 @@ func TestSendDMNonJSONEscapes(t *testing.T) {
 	}
 
 	var payload map[string]string
-	err := json.Unmarshal(body, &payload)
-	if err == nil {
-		t.Fatalf("json.Unmarshal(%q) succeeded, but %q for input %q produced a non-JSON \\a/\\v escape", body, body, text)
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatalf("SendDM() body %q is not valid JSON: %v", body, err)
 	}
-	if !strings.Contains(err.Error(), "invalid character 'a' in string escape code") {
-		t.Fatalf("expected SendDM's body %q to trip json.Unmarshal on the \\a escape, got: %v", body, err)
+	if payload["text"] != text {
+		t.Errorf("text = %q, want %q", payload["text"], text)
 	}
 }
 

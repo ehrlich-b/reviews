@@ -26,8 +26,14 @@ func NewClient(token string) *Client {
 }
 
 func (c *Client) SendDM(userID, text string) error {
-	body := fmt.Sprintf(`{"channel":%q,"text":%q}`, userID, text)
-	req, err := http.NewRequest("POST", "https://slack.com/api/chat.postMessage", strings.NewReader(body))
+	body, err := json.Marshal(struct {
+		Channel string `json:"channel"`
+		Text    string `json:"text"`
+	}{userID, text})
+	if err != nil {
+		return fmt.Errorf("slack request: %w", err)
+	}
+	req, err := http.NewRequest("POST", "https://slack.com/api/chat.postMessage", strings.NewReader(string(body)))
 	if err != nil {
 		return fmt.Errorf("slack request: %w", err)
 	}
