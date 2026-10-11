@@ -21,6 +21,9 @@ type snapshotSource struct {
 }
 
 func (f *snapshotSource) ViewerLogin() (string, error) { return "fixture-viewer", f.viewerErr }
+func (f *snapshotSource) IsPullRequestOpen(repo string, number int) (bool, error) {
+	return false, fmt.Errorf("unexpected live PR lookup: %s#%d", repo, number)
+}
 func (f *snapshotSource) DiscoverRepos([]string) ([]string, error) {
 	return f.discovered, f.discoverErr
 }

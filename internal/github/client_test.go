@@ -216,9 +216,9 @@ func TestGithubClientDoMalformedJSONError(t *testing.T) {
 	}
 }
 
-func TestGithubClientDoErrorsWithDataSucceeds(t *testing.T) {
-	// GraphQL "partial success": populated errors AND non-empty data decodes
-	// data, ignoring errors entirely.
+func TestGithubClientDoErrorsWithDataReportsIncompleteResponse(t *testing.T) {
+	// Decode useful partial data while reporting the GraphQL error. Snapshot
+	// callers use doWithErrors to attribute failures to individual aliases.
 	ft := newGithubClientFakeTransport().
 		addResponse(200, `{"data":{"viewer":{"login":"alice"}},"errors":[{"message":"partial"}]}`)
 	c := newGithubClient(t, ft)
@@ -226,8 +226,8 @@ func TestGithubClientDoErrorsWithDataSucceeds(t *testing.T) {
 	var result struct {
 		Viewer struct{ Login string } `json:"viewer"`
 	}
-	if err := c.do(githubClientViewerQuery, nil, &result); err != nil {
-		t.Fatalf("do: %v, want nil (errors-with-data must decode data)", err)
+	if err := c.do(githubClientViewerQuery, nil, &result); err == nil || err.Error() != "graphql: partial" {
+		t.Fatalf("do: %v, want graphql: partial", err)
 	}
 	if result.Viewer.Login != "alice" {
 		t.Fatalf("login = %q, want alice", result.Viewer.Login)
@@ -401,8 +401,8 @@ func TestGithubClientDiscoverReposOrgSearch(t *testing.T) {
 }
 
 func TestGithubClientDiscoverReposOrgMidLoopError(t *testing.T) {
-	// A do() failure mid-search is logged and breaks the org's loop, but
-	// DiscoverRepos still returns (partial repos, nil).
+	// Keep partial discoveries, but report page failure so sync cannot treat
+	// missing repositories as an authoritative result.
 	ft := newGithubClientFakeTransport().
 		addResponse(200, `{"data":{"search":{"nodes":[
 			{"repository":{"nameWithOwner":"acme/web"}}
@@ -411,8 +411,8 @@ func TestGithubClientDiscoverReposOrgMidLoopError(t *testing.T) {
 	c := newGithubClient(t, ft)
 
 	repos, err := c.DiscoverRepos([]string{"acme"})
-	if err != nil {
-		t.Fatalf("DiscoverRepos: err = %v, want nil", err)
+	if err == nil || !strings.Contains(err.Error(), "search org acme: github api: 500 boom") {
+		t.Fatalf("DiscoverRepos: err = %v, want wrapped page failure", err)
 	}
 	if len(repos) != 1 || repos[0] != "acme/web" {
 		t.Fatalf("repos = %v, want [acme/web] (partial results kept)", repos)

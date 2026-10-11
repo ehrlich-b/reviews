@@ -24,6 +24,7 @@ type Syncer struct {
 
 type githubSource interface {
 	ViewerLogin() (string, error)
+	IsPullRequestOpen(repo string, number int) (bool, error)
 	DiscoverRepos([]string) ([]string, error)
 	FetchRepoPRs([]string) (map[string]github.RepoSnapshot, error)
 	FetchMergedPRs([]string) (map[string][]github.MergedPRNode, error)
