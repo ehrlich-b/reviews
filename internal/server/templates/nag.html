@@ -1,0 +1,287 @@
+{{define "nag"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reviews · nag</title>
+<script>(function(){try{var t=localStorage.getItem('reviews-theme');if(t&&t!=='auto')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+:root{--bg:#0d1117;--bg-surface:#161b22;--bg-card:#1c2128;--bg-hover:#1f252d;--text:#e6edf3;--text-secondary:#b1bac4;--text-muted:#8b949e;--text-dim:#6e7681;--green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--purple:#bc8cff;--border:#30363d;--border-subtle:#21262d}
+[data-theme="light"]{--bg:#f6f8fa;--bg-surface:#fff;--bg-card:#f6f8fa;--bg-hover:#eef1f4;--text:#1f2328;--text-secondary:#424a53;--text-muted:#656d76;--text-dim:#8b949e;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--blue:#0969da;--purple:#8250df;--border:#d0d7de;--border-subtle:#e1e4e8}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f6f8fa;--bg-surface:#fff;--bg-card:#f6f8fa;--bg-hover:#eef1f4;--text:#1f2328;--text-secondary:#424a53;--text-muted:#656d76;--text-dim:#8b949e;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--blue:#0969da;--purple:#8250df;--border:#d0d7de;--border-subtle:#e1e4e8}}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased;font-size:13px}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--bg-surface)}
+.header h1{font-size:16px;font-weight:600}.header h1 a{color:var(--text)}
+.header .nav{font-size:12px;color:var(--text-muted)}
+main{max-width:1400px;margin:0 auto;padding:20px 24px}
+.section{margin-bottom:28px}
+.section-header{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.section-header .count{font-weight:400;color:var(--text-dim)}
+.strip{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--border);background:var(--bg-surface);border-radius:6px;padding:6px 10px;min-width:0}
+.chip .k{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim)}
+.chip .v{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tile{border:1px solid var(--border);background:var(--bg-surface);border-radius:6px;padding:10px 12px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .k{font-size:11px;color:var(--text-muted)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);text-align:left;padding:4px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--border-subtle);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:"SF Mono","Fira Code",monospace;font-size:12px}
+.dim{color:var(--text-dim)}
+.compare{max-width:520px}
+.person{border-bottom:1px solid var(--border-subtle)}
+.person>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(120px,1.6fr) repeat(6,minmax(54px,1fr)) minmax(64px,.8fr);gap:4px 8px;padding:6px 8px;align-items:baseline}
+.person>summary::-webkit-details-marker{display:none}
+.person>summary:hover{background:var(--bg-hover)}
+.person>summary .login::before{content:"\25B8";display:inline-block;margin-right:6px;color:var(--text-dim);transition:transform .15s}
+.person[open]>summary .login::before{transform:rotate(90deg)}
+.person>summary span{font-variant-numeric:tabular-nums}
+.person>summary span.c{text-align:right}
+.phead{display:grid;grid-template-columns:minmax(120px,1.6fr) repeat(6,minmax(54px,1fr)) minmax(64px,.8fr);gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--border)}
+.phead span{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim)}
+.phead span.c{text-align:right}
+.lines{background:var(--bg-surface);border-top:1px solid var(--border-subtle);padding:4px 8px 8px 26px}
+.line{display:grid;grid-template-columns:210px 150px 70px minmax(160px,1.2fr) 64px 1fr;gap:4px 10px;padding:3px 0;border-bottom:1px solid var(--border-subtle)}
+.line .why{color:var(--text-dim)}
+.when{font-variant-numeric:tabular-nums;white-space:nowrap}.limit{display:block;color:var(--yellow);font-size:11px}
+.nag{border-bottom:1px solid var(--border-subtle)}
+.nag>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:230px minmax(120px,1fr) 70px 110px 70px;gap:4px 10px;padding:6px 8px;align-items:baseline}
+.nag>summary::-webkit-details-marker{display:none}
+.nag>summary:hover{background:var(--bg-hover)}
+.nag>summary .when::before{content:"\25B8";display:inline-block;margin-right:6px;color:var(--text-dim);transition:transform .15s}
+.nag[open]>summary .when::before{transform:rotate(90deg)}
+.dm{background:var(--bg-surface);border-top:1px solid var(--border-subtle);padding:8px 12px 10px 26px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:"SF Mono","Fira Code",monospace;font-size:12px;color:var(--text-secondary)}
+.line:last-child{border-bottom:none}
+.line.notdue{color:var(--text-dim)}.line.notdue .why{color:var(--text-dim)}
+.loadnote{color:var(--text-muted);margin-top:6px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:10px;border:1px solid var(--border);color:var(--text-secondary)}
+.tag.high{color:var(--red);border-color:var(--red)}
+.noslack{color:var(--yellow);font-size:11px}
+.pos{color:var(--text)}.neg{color:var(--text-muted)}
+.footer{text-align:center;padding:16px;font-size:11px;color:var(--text-dim)}
+@media (max-width:760px){
+ .header{padding:10px 16px}main{padding:14px 16px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .phead{display:none}
+ .person>summary{grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 4px}
+ .person>summary .login{grid-column:1/-1;font-weight:600}
+ .person>summary span.c{text-align:left}
+ .person>summary span[data-k]::before{content:attr(data-k) " ";color:var(--text-dim);font-size:11px}
+ .lines{padding:4px 4px 8px 12px}
+ .line{grid-template-columns:auto auto auto 1fr}
+ .line .when,.line .why,.line .ask{grid-column:1/-1}
+ .line .why{color:var(--text-dim)}
+ .nag>summary{grid-template-columns:auto auto auto 1fr;padding:8px 4px}
+ .nag>summary .when{grid-column:1/-1;font-weight:600}
+ .dm{padding:8px 8px 10px 12px}
+}
+.agebar{display:inline-block;width:120px;height:8px;background:var(--border-subtle);border-radius:4px;vertical-align:middle;overflow:hidden}.agebar>span{display:block;height:100%;background:var(--blue)}
+</style>
+</head>
+<body>
+<div class="header"><h1><a href="/">reviews</a> · nag</h1><span class="nav">{{.Generated}}</span></div>
+<main>
+
+<div class="section">
+ <div class="section-header">Status</div>
+ <div class="strip">
+  <div class="chip"><span class="k">mode</span><span class="v">{{.Mode}}{{if .SendsNothing}}, sends nothing{{end}}{{if .ModeWhy}} <span class="dim">({{.ModeWhy}})</span>{{end}}</span></div>
+  <div class="chip"><span class="k">data as of</span><span class="v">{{if .AsOf}}{{.AsOf}}{{else}}no sync{{end}}</span></div>
+  <div class="chip"><span class="k">gate</span><span class="v {{if .GateOpen}}ok{{else}}warn{{end}}">{{if .GateOpen}}open{{else}}closed: {{.Gate}}{{end}}</span></div>
+  {{if .ReviewsOn}}<div class="chip"><span class="k">#reviews gate</span><span class="v {{if .ReviewsClosed}}warn{{else}}ok{{end}}">{{if .ReviewsClosed}}plans nothing: {{.ReviewsClosed}}{{else}}open, from {{.ReviewsSince}}{{end}}</span></div>
+  {{if .Reader}}<div class="chip"><span class="k">#reviews reader</span><span class="v {{if .Reader.Fresh}}ok{{else}}warn{{end}}">last read {{if .Reader.LastOK}}{{.Reader.LastOK}}{{else}}none since start{{end}} · {{.Reader.Count}}{{if .Reader.LastErr}} · last error <b>{{.Reader.LastErr}}</b> at {{.Reader.LastErrAt}}{{end}}</span></div>{{end}}{{end}}
+  {{range .TeamReaders}}<div class="chip"><span class="k">{{.Name}} reader</span><span class="v {{if .Fresh}}ok{{else}}warn{{end}}">last read {{if .LastOK}}{{.LastOK}}{{else}}none since start{{end}} · {{.Count}}{{if .LastErr}} · last error <b>{{.LastErr}}</b> at {{.LastErrAt}}{{end}}{{if .Closed}} · {{.Closed}}{{end}}</span></div>{{end}}
+  <div class="chip"><span class="k">holidays</span><span class="v {{if .HolidayToday}}warn{{end}}">{{if .HolidayToday}}today ({{.HolidayToday}}) is a company holiday: no DMs go out today · {{end}}{{if .Holidays}}{{join .Holidays ", "}}{{else}}none set{{end}}</span></div>
+  <div class="chip"><span class="k">stale repos (15 min)</span><span class="v {{if .StaleRepos}}warn{{else}}ok{{end}}">{{if .StaleRepos}}{{join .StaleRepos ", "}}{{else}}none{{end}}</span></div>
+ </div>
+</div>
+
+<div class="section">
+ <div class="section-header">Numbers</div>
+ <div class="tiles">
+  <div class="tile"><div class="v">{{.Told}}</div><div class="k">people told</div></div>
+  <div class="tile"><div class="v">{{.Routed}}</div><div class="k">PRs routed</div></div>
+  <div class="tile"><div class="v">{{.Authors}}</div><div class="k">authors told</div></div>
+  <div class="tile"><div class="v">{{.NotDue}}</div><div class="k">routed, not due yet</div></div>
+  <div class="tile"><div class="v">{{.Held}}</div><div class="k">PRs held back</div></div>
+ </div>
+ <div class="scroll"><table class="compare">
+  <thead><tr><th></th><th class="n">share of reviews, 28 days</th><th class="n">share of this plan</th></tr></thead>
+  <tbody>{{range .Compare}}<tr><td>{{.Label}}</td><td class="n">{{.Reviews}}</td><td class="n">{{.Plan}}</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">Last 28 days: load Gini {{.Gini}}, busiest reviewer {{.Busiest}} PRs/week.</p>
+</div>
+
+<div class="section">
+ <div class="section-header">Thursday's first digest (clean start) <span class="count">{{len .Clean.DMs}}</span></div>
+ <p class="loadnote">The plan as the first live tick makes it. Live counts misses, moved-on lines and today's cap only from DMs really sent, and shadow sent none: nobody has missed anything yet, so nothing below is re-routed or moved on. Everyone counts as reachable and every slot as today's, as on the rest of this page. Units: a group's size, S (up to {{.SmallLines}} lines) 1, M (up to {{.MediumLines}}) 2, L 3; the cap is units newly routed a day.</p>
+ {{if .Clean.Why}}<p class="dim">Not shown: {{.Clean.Why}}</p>{{end}}
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th class="n">DM lines</th><th class="n">groups routed</th><th class="n">units</th><th class="n">new today / cap</th><th class="n">requested / changes</th><th class="n">done 28d (units)</th><th class="n">target</th><th class="n">owes</th></tr></thead>
+  <tbody>{{range .Clean.People}}<tr><td class="mono">{{.Login}}</td><td class="n">{{.Lines}}</td><td class="n">{{.Groups}}</td><td class="n">{{.Units}}</td><td class="n">{{.NewToday}} / {{.Cap}}</td><td class="n">{{.ReRev}}</td><td class="n">{{printf "%.0f" .Done}}</td><td class="n">{{printf "%.1f" .Target}}</td><td class="n">{{printf "%+.1f" .Owes}}</td></tr>{{else}}<tr><td colspan="9" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ {{range .Clean.DMs}}
+ <details class="nag">
+  <summary><span class="when">{{.When}}</span><span class="mono">{{.Login}}</span><span>{{.Lines}} line{{if ne .Lines 1}}s{{end}}, {{.PRs}} PR{{if ne .PRs 1}}s{{end}}</span><span class="dim">{{if .More}}and {{.More}} more{{end}}</span><span>{{if .NoSlack}}<span class="noslack">no Slack</span>{{end}}</span></summary>
+  <div class="dm">{{.Text}}</div>
+ </details>
+ {{end}}
+</div>
+
+<div class="section">
+ <div class="section-header">Nags <span class="count">{{len .Nags}}</span></div>
+ {{range .Nags}}
+ <details class="nag">
+  <summary><span class="when">{{.When}}</span><span class="mono">{{.Login}}</span><span>{{.Lines}} line{{if ne .Lines 1}}s{{end}}, {{.PRs}} PR{{if ne .PRs 1}}s{{end}}</span><span class="dim">{{if .More}}and {{.More}} more{{end}}</span><span>{{if .NoSlack}}<span class="noslack">no Slack</span>{{end}}</span></summary>
+  <div class="dm">{{.Text}}</div>
+ </details>
+ {{else}}<p class="dim">none</p>{{end}}
+</div>
+
+<div class="section">
+ <div class="section-header">Who would be told <span class="count">{{len .People}}</span></div>
+ <div class="phead"><span>login</span><span class="c">as reviewer</span><span class="c">as author</span><span class="c">owes</span><span class="c">done 28d (units)</span><span class="c">target (units)</span><span class="c">new today / cap (units)</span><span>Slack</span></div>
+ {{range .People}}
+ <details class="person">
+  <summary>
+   <span class="login mono">{{.Login}}</span>
+   <span class="c" data-k="reviewer">{{.Reviewer}}</span>
+   <span class="c" data-k="author">{{.Author}}</span>
+   <span class="c {{if ge .Owes 0.0}}pos{{else}}neg{{end}}" data-k="owes">{{if .InPool}}{{printf "%+.1f" .Owes}}{{else}}-{{end}}</span>
+   <span class="c" data-k="done 28d (units)">{{.Reviews28}}</span>
+   <span class="c" data-k="target">{{if .InPool}}{{printf "%.1f" .Target}}{{else}}-{{end}}</span>
+   <span class="c" data-k="new today">{{.Routed}} / {{.Cap}}</span>
+   <span>{{if .NoSlack}}<span class="noslack">no Slack</span>{{end}}</span>
+  </summary>
+  <div class="lines">
+   {{range .Lines}}<div class="line{{if .NotDue}} notdue{{end}}"><span class="when">{{.When}}{{if .Limit}} <span class="limit">{{.Limit}}</span>{{end}}</span><span class="mono"><a href="{{.URL}}">{{.PR}}</a></span><span><span class="tag {{.Tier}}">{{.Tier}}</span></span><span class="ask">{{if .NotDue}}not due · {{end}}{{.Ask}}</span><span class="dim">{{.Waiting}}</span><span class="why">{{.Why}}{{if .Group}} · group {{.Group}}{{end}}</span></div>{{end}}
+  </div>
+ </details>
+ {{end}}
+</div>
+
+<div class="section" id="held-back">
+ <div class="section-header">Held back</div>
+ <div class="scroll"><table>
+  <thead><tr><th>PR</th><th>status</th><th>why</th><th>group</th><th class="n">waiting</th></tr></thead>
+  <tbody>{{range .HeldBack}}<tr><td class="mono"><a href="{{.URL}}">{{.PR}}</a></td><td>{{.Status}}</td><td>{{.Why}}</td><td class="mono">{{.Group}}</td><td class="n">{{.Waiting}}</td></tr>{{else}}<tr><td colspan="5" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">Nothing is ever routed or escalated to the admin. A batch nobody can take today waits here with why, the main cause first: nobody has room today (at today's cap, or held for older work), over target (done at least 1.5× the target in 28 days), or missed. Nobody is DMed about any of it. Batches route oldest first, so what waits is the newest.</p>
+ <div class="section-header" id="held-for-older">Held for older work <span class="count">{{len .HeldFor}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>held for older work</th></tr></thead>
+  <tbody>{{range .HeldFor}}<tr><td class="mono">{{.Login}}</td><td class="mono">held for older work: {{.Batch}}</td></tr>{{else}}<tr><td colspan="2" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">An older batch waits because they (and everyone else qualified) lack room for it, so they take no newer routed work today and their leftover room stays empty. Explicit requests, PRs back after changes they requested, acked batches and batches they already hold are unaffected.</p>
+</div>
+
+<div class="section" id="away">
+ <div class="section-header">Away <span class="count">{{len .Away}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>away from</th><th>away until</th></tr></thead>
+  <tbody>{{range .Away}}<tr><td class="mono">{{.Login}}</td><td>{{.From}}</td><td>{{.Until}}</td></tr>{{else}}<tr><td colspan="3" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section">
+ <div class="section-header">Groups <span class="count">{{len .Groups}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>group</th><th>PRs</th><th>size</th><th class="n">lines</th><th class="n">units</th><th>with</th></tr></thead>
+  <tbody>{{range .Groups}}<tr><td class="mono">{{.Label}}</td><td class="mono">{{.PRs}}</td><td>{{.Size}}</td><td class="n">{{.Lines}}</td><td class="n">{{.Units}}</td><td class="mono">{{.With}}</td></tr>{{else}}<tr><td colspan="6" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">A group is a ticket's PRs (the queue's ticket groups), plus PRs with no ticket first posted in the same #reviews message. It goes to one reviewer, is one line in their DM, and moves on as one. Its size is the lines changed across its PRs, generated files left out; it weighs reviews done, demand, owes and the cap in units.</p>
+</div>
+
+<div class="section">
+ <div class="section-header">Boosts <span class="count">{{len .Boosts}}</span></div>
+ {{if .BoostsErr}}<p class="noslack">NAG_BOOSTS can't be read, so routing uses no boosts: {{.BoostsErr}}</p>{{end}}
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>area</th><th>paths</th><th class="n">weight</th></tr></thead>
+  <tbody>{{range .Boosts}}<tr><td class="mono">{{.Login}}</td><td>{{.Label}}</td><td class="mono">{{.Paths}}</td><td class="n">{{printf "%+.2f" .Weight}}</td></tr>{{else}}<tr><td colspan="4" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">NAG_BOOSTS, set by hand. A boost adds weight × the share of a PR or group's non-generated lines in its paths to that person's path familiarity. It orders the qualified people (the High-tier preference and fair-share ties); it never adds a candidate, and never overrides the cap or away. Each routing line says which boost applied.</p>
+</div>
+
+<div class="section">
+ <div class="section-header">Misses</div>
+ <p class="loadnote"><b>Routed</b>: a review PR (or a group, as one) was in their digest. <b>Acted</b>: they approved it, requested changes or left a comment review before their next digest; a plain conversation comment is not acting. <b>Missed</b>: it was in their digest and they didn't act before the next one; today's digest isn't decided yet. A PR that merged, closed or was reviewed by someone else first is neither: <b>resolved</b>. <b>Declined</b>: they said "I can't review this" (or "not me") before their next digest; a decline is not a miss. <b>Acked</b>: they said "I'll review this" and haven't acted yet; not a miss while acked. Miss rate is missed over acted plus missed. Time to act is working hours from the digest to their first review.</p>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th class="n">28d routed</th><th class="n">acted</th><th class="n">missed</th><th class="n">resolved</th><th class="n">declined</th><th class="n">acked</th><th class="n">miss rate</th><th class="n">median to act</th><th class="n">7d routed</th><th class="n">acted</th><th class="n">missed</th><th class="n">declined</th><th class="n">miss rate</th><th class="n">median</th></tr></thead>
+  <tbody>{{range .Misses}}<tr><td class="mono">{{.Login}}</td><td class="n">{{.D28.Routed}}</td><td class="n">{{.D28.Acted}}</td><td class="n">{{.D28.Missed}}</td><td class="n">{{.D28.Resolved}}</td><td class="n">{{.D28.Declined}}</td><td class="n">{{.D28.Acked}}</td><td class="n">{{.D28.Rate}}</td><td class="n">{{.D28.Median}}</td><td class="n">{{.D7.Routed}}</td><td class="n">{{.D7.Acted}}</td><td class="n">{{.D7.Missed}}</td><td class="n">{{.D7.Declined}}</td><td class="n">{{.D7.Rate}}</td><td class="n">{{.D7.Median}}</td></tr>{{else}}<tr><td colspan="15" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section">
+ <div class="section-header">Misses by area, 28 days <span class="count">{{len .Areas}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>area</th><th class="n">routed</th><th class="n">acted</th><th class="n">missed</th><th class="n">median to act</th></tr></thead>
+  <tbody>{{range .Areas}}<tr><td class="mono">{{.Login}}</td><td class="mono">{{.Area}}</td><td class="n">{{.Routed}}</td><td class="n">{{.Acted}}</td><td class="n">{{.Missed}}</td><td class="n">{{.Median}}</td></tr>{{else}}<tr><td colspan="6" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">The Misses section's routings by repo and top-level directory of the PRs' files (a routing counts in every area it touches). For a learned boost later: nothing reads these back into routing, and in shadow they are what would have happened.</p>
+</div>
+
+<div class="section">
+ <div class="section-header">Passed on <span class="count">{{len .Declines}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>PRs</th><th>when</th><th>why</th></tr></thead>
+  <tbody>{{range .Declines}}<tr><td class="mono">{{.Login}}</td><td class="mono">{{.PRs}}</td><td>{{.When}}</td><td>{{.Reason}}</td></tr>{{else}}<tr><td colspan="4" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section">
+ <div class="section-header">Acked <span class="count">{{len .Acks}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th>PRs</th><th>acked</th><th class="n">held</th></tr></thead>
+  <tbody>{{range .Acks}}<tr><td class="mono">{{.Login}}</td><td class="mono">{{.PRs}}</td><td>{{.When}}</td><td class="n">{{.Held}}</td></tr>{{else}}<tr><td colspan="4" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section" id="asks">
+ <div class="section-header">Asks <span class="count">{{len .Asks}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>asked by</th><th>asked</th><th>PRs</th><th>since</th></tr></thead>
+  <tbody>{{range .Asks}}<tr><td class="mono">{{.Asker}}</td><td class="mono">{{.Askee}}</td><td class="mono">{{.PRs}}</td><td>{{.Since}}</td></tr>{{else}}<tr><td colspan="4" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section" id="older-30">
+ <div class="section-header">Older than 30 days <span class="count">{{len .Older}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>PR</th><th>author</th><th class="n">age</th><th></th></tr></thead>
+  <tbody>{{range .Older}}<tr><td class="mono"><a href="{{.URL}}">{{.PR}}</a> <span class="dim">{{.Title}}</span></td><td class="mono">{{.Author}}</td><td class="n">{{.Days}} d</td><td>{{if .Over45}}<span class="tag">45+</span>{{end}}{{if .Draft}} <span class="tag">draft</span>{{end}}{{if .Silenced}} <span class="tag">silenced</span>{{end}}</td></tr>{{else}}<tr><td colspan="4" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+<div class="section">
+ <div class="section-header">Open authored PRs <span class="count">{{len .Authored}}</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>author</th><th class="n">open</th><th class="n">posted in #reviews since the start</th><th>average age</th><th>oldest</th></tr></thead>
+  <tbody>{{range .Authored}}<tr><td class="mono">{{.Login}}</td><td class="n">{{.Open}}</td><td class="n">{{.Posted}}</td><td><span class="agebar"><span style="width:{{.Bar}}%"></span></span> {{printf "%.1f" .AvgDays}} d</td><td class="mono"><a href="{{.OldestURL}}">{{.Oldest}}</a> {{printf "%.0f" .OldestDays}} d</td></tr>{{else}}<tr><td colspan="5" class="dim">none</td></tr>{{end}}</tbody>
+ </table></div>
+ <p class="loadnote">Open, non-draft PRs in the policy repos, every one of them, by author (bots left out); age is days since opened. Sorted by average age, oldest first.</p>
+</div>
+
+<div class="section">
+ <div class="section-header">Who's in the pool <span class="count">{{len .Pool}} · even share {{printf "%.1f" .Even}} units</span></div>
+ <div class="scroll"><table>
+  <thead><tr><th>login</th><th class="n">reviews 90d</th><th class="n">authored 28d (units)</th><th class="n">target (units)</th><th>qualified repos</th></tr></thead>
+  <tbody>{{range .Pool}}<tr><td class="mono">{{.Login}}</td><td class="n">{{.Reviews}}</td><td class="n">{{.Authored}}</td><td class="n">{{printf "%.1f" .Target}}</td><td>{{.Repos}}</td></tr>{{end}}</tbody>
+ </table></div>
+ <div class="scroll" style="margin-top:12px"><table class="compare">
+  <thead><tr><th>not in the pool</th><th class="n">reviews 90d</th></tr></thead>
+  <tbody>{{range .Excluded}}<tr><td class="mono">{{.Name}}</td><td class="n">{{.Count}}</td></tr>{{else}}<tr><td class="dim">none</td><td></td></tr>{{end}}</tbody>
+ </table></div>
+</div>
+
+</main>
+<div class="footer"><a href="/">queue</a></div>
+</body>
+</html>
+{{end}}

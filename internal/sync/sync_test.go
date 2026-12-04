@@ -38,7 +38,7 @@ func TestTriage(t *testing.T) {
 	}{
 		{
 			name:   "draft is skipped",
-			pr:     github.PullRequestNode{IsDraft: true, Title: "SLIDE-1: foo"},
+			pr:     github.PullRequestNode{IsDraft: true, Title: "ABC-1: foo"},
 			author: "alice",
 			viewer: "bob",
 			bucket: "skipped",
@@ -300,12 +300,12 @@ func TestLastReviewerActivity(t *testing.T) {
 func TestClassify(t *testing.T) {
 	t.Run("extracts ticket key from title", func(t *testing.T) {
 		pr := github.PullRequestNode{
-			Title:  "SLIDE-1234: do the thing",
+			Title:  "ABC-1234: do the thing",
 			Author: &github.Actor{Login: "alice"},
 		}
-		row := classify(pr, "bob", "slidehq/cloud", "2025-01-01T00:00:00Z")
-		if row.TicketKey == nil || *row.TicketKey != "SLIDE-1234" {
-			t.Errorf("ticket key = %v, want SLIDE-1234", row.TicketKey)
+		row := classify(pr, "bob", "acme/catalog", "2025-01-01T00:00:00Z")
+		if row.TicketKey == nil || *row.TicketKey != "ABC-1234" {
+			t.Errorf("ticket key = %v, want ABC-1234", row.TicketKey)
 		}
 	})
 
@@ -318,10 +318,10 @@ func TestClassify(t *testing.T) {
 	})
 
 	t.Run("first regex match wins", func(t *testing.T) {
-		pr := github.PullRequestNode{Title: "SLIDE-1 and PROJ-99"}
+		pr := github.PullRequestNode{Title: "ABC-1 and PROJ-99"}
 		row := classify(pr, "bob", "repo", "now")
-		if row.TicketKey == nil || *row.TicketKey != "SLIDE-1" {
-			t.Errorf("ticket key = %v, want SLIDE-1", row.TicketKey)
+		if row.TicketKey == nil || *row.TicketKey != "ABC-1" {
+			t.Errorf("ticket key = %v, want ABC-1", row.TicketKey)
 		}
 	})
 
@@ -483,10 +483,10 @@ func TestClassify(t *testing.T) {
 			CreatedAt: "2025-01-01T00:00:00Z",
 			UpdatedAt: "2025-01-02T00:00:00Z",
 		}
-		row := classify(pr, "bob", "slidehq/cloud", "2025-01-05T00:00:00Z")
+		row := classify(pr, "bob", "acme/catalog", "2025-01-05T00:00:00Z")
 		if row.Number != 42 || row.URL != "https://example/pr/42" ||
 			row.Additions != 5 || row.Deletions != 3 ||
-			row.Repo != "slidehq/cloud" || row.SyncedAt != "2025-01-05T00:00:00Z" ||
+			row.Repo != "acme/catalog" || row.SyncedAt != "2025-01-05T00:00:00Z" ||
 			row.CreatedAt != "2025-01-01T00:00:00Z" || row.UpdatedAt != "2025-01-02T00:00:00Z" {
 			t.Errorf("got %+v", row)
 		}

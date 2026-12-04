@@ -1,0 +1,3764 @@
+[
+{
+"type": "message",
+"ts": "1794310200.104200",
+"user": "U10000106",
+"text": "[No ticket] Tidy the config loader"
+},
+{
+"type": "message",
+"ts": "1794295323.134309",
+"user": "U10000108",
+"text": "[ABC-904] Fix pagination on the list view\n<https://github.com/acme/deploy/pull/3507/changes#top>"
+},
+{
+"type": "message",
+"ts": "1794276274.142209",
+"user": "U10000103",
+"text": "Speed up the nightly report\n<https://github.com/acme/pubsite/pull/6350|github.com/acme/pubsite/pull/6350>"
+},
+{
+"type": "message",
+"ts": "1794265929.129409",
+"user": "U10000101",
+"text": "Bump the logging library\n• ```https://github.com/acme/mesh/pull/7777```\n• <https://github.com/acme/galaxy/pull/5934>\n<https://git.example.com/github/catalog/pulls/5>"
+},
+{
+"type": "message",
+"ts": "1794260602.821809",
+"user": "U10000105",
+"text": "[ABC-421] Fix pagination on the list view\n<https://github.com/acme/deploy/pull/6067|github.com/acme/deploy/pull/6067>"
+},
+{
+"type": "message",
+"ts": "1794259474.480609",
+"user": "U10000109",
+"text": "Cache the settings lookup\n• <https://github.com/acme/mesh/pull/4730>\n• <https://github.com/acme/pubsite/pull/8674/>\n• <https://github.com/acme/connect/pull/2002/files|files>"
+},
+{
+"type": "message",
+"ts": "1794249062.275709",
+"user": "U10000104",
+"text": "[No ticket] Validate the upload size\n<https://github.com/acme/slate/pull/7388>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>",
+"thread_ts": "1794249062.275709"
+},
+{
+"type": "message",
+"ts": "1794247734.901109",
+"user": "U10000110",
+"text": "Speed up the nightly report\n• ```https://github.com/acme/bolt/pull/8317```\n• <https://github.com/acme/agora/pull/7724>\n• <https://github.com/Acme/Catalog/pull/579>\n• <https://github.com/acme/slate/pull/390>"
+},
+{
+"type": "message",
+"ts": "1794241205.300200",
+"user": "U10000103",
+"text": "still waiting on this one\n<https://github.com/acme/cms/pull/4101|cms#4101>"
+},
+{
+"type": "message",
+"ts": "1794240632.745709",
+"user": "U10000109",
+"text": "[ABC-647] Add retry to the export job\n• <https://github.com/acme/echo/pull/3682/changes#top>\n• <https://github.com/acme/bolt/pull/2212>"
+},
+{
+"type": "message",
+"ts": "1794223795.257909",
+"user": "U10000105",
+"text": "[ABC-273] Fix pagination on the list view\n<https://github.com/acme/bolt/pull/1950|bolt#1950>"
+},
+{
+"type": "message",
+"ts": "1794219940.444909",
+"user": "U10000109",
+"text": "[ABC-516] Show a spinner while saving\n<https://github.com/Acme/Mesh/pull/2633>"
+},
+{
+"type": "message",
+"ts": "1794219594.905209",
+"user": "U10000101",
+"text": "[ABC-733] Show a spinner while saving\n• <https://github.com/acme/galaxy/pull/826>\n• <https://github.com/acme/mesh/pull/1542/changes#top>"
+},
+{
+"type": "message",
+"ts": "1794219520.331009",
+"user": "U10000105",
+"text": "[ABC-133] Rename the status column\n<https://github.com/acme/cms/pull/777>"
+},
+{
+"type": "message",
+"ts": "1794213423.912209",
+"user": "U10000112",
+"text": "Cache the settings lookup\n<https://github.com/acme/deploy/pull/673>"
+},
+{
+"type": "message",
+"ts": "1794186438.764309",
+"user": "U10000108",
+"text": "[ABC-779] Speed up the nightly report\n<https://github.com/acme/agora/pull/6612/>"
+},
+{
+"type": "message",
+"ts": "1794185291.112209",
+"user": "U10000103",
+"text": "[No ticket] Fix pagination on the list view\n• <https://github.com/acme/galaxy/pull/8847>\n• <https://github.com/acme/connect/pull/5715|github.com/acme/connect/pull/5715>\n• <https://github.com/acme/mesh/pull/7837|github.com/acme/mesh/pull/7837>"
+},
+{
+"type": "message",
+"ts": "1794175775.894309",
+"user": "U10000102",
+"text": "[ABC-769] Rename the status column\n• <https://github.com/acme/mesh/pull/1425|mesh#1425>\n• <https://github.com/acme/cms/pull/8187/changes#top>\n• <https://github.com/acme/pubsite/pull/3539|github.com/acme/pubsite/pull/3539>\n• <https://github.com/acme/cms/pull/5652|github.com/acme/cms/pull/5652>",
+"thread_ts": "1794175775.894309"
+},
+{
+"type": "message",
+"ts": "1794163938.835009",
+"user": "U10000102",
+"text": "[ABC-727] Rename the status column\n• <http://github.com/acme/mesh/pull/5773|mesh>\n• <https://github.com/acme/pubsite/pull/4942|pubsite#4942>\n• <https://github.com/acme/agora/pull/5666|github.com/acme/agora/pull/5666>"
+},
+{
+"type": "message",
+"ts": "1794155781.659309",
+"user": "U10000110",
+"text": "[ABC-615] Validate the upload size\n<http://github.com/acme/cms/pull/4306|cms>"
+},
+{
+"type": "message",
+"ts": "1794153745.611609",
+"user": "U10000110",
+"text": "[No ticket] Fix pagination on the list view\n<https://github.com/Acme/Deploy/pull/2433>"
+},
+{
+"type": "message",
+"ts": "1794146297.573809",
+"user": "U10000106",
+"text": "[ABC-827] Validate the upload size\n<https://github.com/acme/mesh/pull/8374|mesh#8374>"
+},
+{
+"type": "message",
+"ts": "1794113059.609309",
+"user": "U10000102",
+"text": "[No ticket] Tidy the config loader\n<https://github.com/acme/galaxy/pull/8801/changes#top>"
+},
+{
+"type": "message",
+"ts": "1794090638.730009",
+"user": "U10000104",
+"text": "[ABC-258] Add a health check endpoint\n• <https://github.com/acme/pubsite/pull/4951/files|files>\n• <https://github.com/acme/bolt/pull/400/files|files>"
+},
+{
+"type": "message",
+"ts": "1794082707.632709",
+"user": "U10000104",
+"text": "[ABC-747] Rename the status column\n```https://github.com/acme/agora/pull/1506```"
+},
+{
+"type": "message",
+"ts": "1794067846.249709",
+"user": "U10000110",
+"text": "Remove the unused feature flag\n<https://github.com/Acme/Catalog/pull/8453>"
+},
+{
+"type": "message",
+"ts": "1794058019.945809",
+"user": "U10000103",
+"text": "[ABC-748] Add a health check endpoint\n<https://github.com/acme/deploy/pull/3830|github.com/acme/deploy/pull/3830>"
+},
+{
+"type": "message",
+"ts": "1794053287.978409",
+"user": "U10000110",
+"text": "[ABC-597] Speed up the nightly report\n<https://github.com/acme/echo/pull/457/changes#top>"
+},
+{
+"type": "message",
+"ts": "1794050740.971009",
+"user": "U10000110",
+"text": "[ABC-856] Fix pagination on the list view\n<http://github.com/acme/agora/pull/8554|agora>",
+"thread_ts": "1794050740.971009"
+},
+{
+"type": "message",
+"ts": "1794043289.323809",
+"user": "U10000107",
+"text": "[ABC-291] Handle an empty response from the search API\n• <https://github.com/acme/deploy/pull/4212|deploy#4212>\n• <https://github.com/acme/galaxy/pull/5473|galaxy#5473>\n• <https://github.com/acme/slate/pull/5290>\n• <https://github.com/acme/galaxy/pull/2864>"
+},
+{
+"type": "message",
+"ts": "1794039193.158309",
+"user": "U10000112",
+"text": "Add a health check endpoint\n<https://github.com/Acme/Pubsite/pull/6645>"
+},
+{
+"type": "message",
+"ts": "1794000370.631709",
+"user": "U10000111",
+"text": "[ABC-806] Show a spinner while saving\n<https://github.com/acme/galaxy/pull/4850/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793994860.003609",
+"user": "U10000106",
+"text": "Add a health check endpoint\n• <http://github.com/acme/bolt/pull/851|bolt>\n• <https://github.com/acme/catalog/pull/1708|catalog#1708>\n• <https://github.com/acme/pubsite/pull/1970|github.com/acme/pubsite/pull/1970>\n• <https://github.com/acme/bolt/pull/7504|bolt#7504>"
+},
+{
+"type": "message",
+"ts": "1793979528.735509",
+"user": "U10000104",
+"text": "[No ticket] Speed up the nightly report\n• <https://github.com/acme/connect/pull/122>\n• <https://github.com/acme/cms/pull/2930>\n• <https://github.com/acme/bolt/pull/2940/changes#top>\n• <https://github.com/acme/cms/pull/4050/changes|cms>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1793975170.995509",
+"user": "U10000109",
+"text": "[ABC-678] Fix pagination on the list view\n• <https://github.com/acme/pubsite/pull/5219/changes#top>\n• <https://github.com/acme/bolt/pull/1856/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793959863.361809",
+"user": "U10000104",
+"text": "Tidy the config loader\n• <https://github.com/acme/echo/pull/7643>\n• <https://github.com/acme/pubsite/pull/1475|pubsite#1475>\n<https://git.example.com/github/catalog/pulls/5>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1793948389.154609",
+"user": "U10000103",
+"text": "Cache the settings lookup\n• <https://github.com/acme/slate/pull/8418>\n• <https://github.com/Acme/Agora/pull/1997>\n• <https://github.com/acme/galaxy/pull/5899/changes|galaxy>\nagain <https://github.com/acme/slate/pull/8418|#8418>\n<https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1793939958.457809",
+"user": "U10000111",
+"text": "Validate the upload size\n• <http://github.com/acme/connect/pull/5636|connect>\n• <https://github.com/acme/galaxy/pull/8287/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793934974.617609",
+"user": "U10000109",
+"text": "[ABC-525] Bump the logging library\n```https://github.com/acme/catalog/pull/3542```"
+},
+{
+"type": "message",
+"ts": "1793920468.770909",
+"user": "U10000108",
+"text": "[ABC-918] Validate the upload size\n```https://github.com/acme/bolt/pull/7807```",
+"thread_ts": "1793920468.770909"
+},
+{
+"type": "message",
+"ts": "1793919726.952209",
+"user": "U10000104",
+"text": "Cache the settings lookup\n<https://github.com/acme/deploy/pull/5235/files|files>"
+},
+{
+"type": "message",
+"ts": "1793917962.721109",
+"user": "U10000103",
+"text": "Fix pagination on the list view\n<https://github.com/acme/mesh/pull/2877/changes|mesh>"
+},
+{
+"type": "message",
+"ts": "1793910789.340309",
+"user": "U10000108",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/connect/pull/6383|connect#6383>"
+},
+{
+"type": "message",
+"ts": "1793907958.445009",
+"user": "U10000105",
+"text": "[ABC-629] Cache the settings lookup\n<https://github.com/acme/catalog/pull/547>"
+},
+{
+"type": "message",
+"ts": "1793891067.396209",
+"user": "U10000111",
+"text": "[ABC-835] Handle an empty response from the search API\n<https://github.com/Acme/Deploy/pull/3477>"
+},
+{
+"type": "message",
+"ts": "1793890347.351909",
+"user": "U10000108",
+"text": "[No ticket] Tidy the config loader\n• <https://github.com/Acme/Deploy/pull/1604>\n• <https://github.com/acme/slate/pull/1064/changes#top>\n• <https://github.com/acme/agora/pull/2316|github.com/acme/agora/pull/2316>"
+},
+{
+"type": "message",
+"ts": "1793887114.554009",
+"user": "U10000102",
+"text": "Tidy the config loader\n<https://github.com/acme/galaxy/pull/3297/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793886464.651809",
+"user": "U10000112",
+"text": "Validate the upload size\n<https://github.com/acme/deploy/pull/3561|github.com/acme/deploy/pull/3561>"
+},
+{
+"type": "message",
+"ts": "1793876006.517409",
+"user": "U10000103",
+"text": "Add retry to the export job\n• <https://github.com/acme/catalog/pull/6283/changes#top>\n• <https://github.com/acme/catalog/pull/7867|catalog#7867>\n• <http://github.com/acme/echo/pull/5168|echo>\nagain <https://github.com/acme/catalog/pull/6283|#6283>"
+},
+{
+"type": "message",
+"ts": "1793874167.326109",
+"user": "U10000104",
+"text": "[ABC-932] Speed up the nightly report\n<https://github.com/acme/bolt/pull/8131/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793859958.100209",
+"user": "U10000109",
+"text": "Validate the upload size\n• <https://github.com/acme/deploy/pull/6782/changes#top>\n• <https://github.com/acme/bolt/pull/3180>",
+"thread_ts": "1793859958.100209"
+},
+{
+"type": "message",
+"ts": "1793768946.230609",
+"user": "U10000108",
+"text": "Show a spinner while saving"
+},
+{
+"type": "message",
+"ts": "1793751368.273109",
+"user": "U10000110",
+"text": "[No ticket] Add a health check endpoint\n• <http://github.com/acme/galaxy/pull/8801|galaxy>\n• <https://github.com/acme/cms/pull/826|cms#826>"
+},
+{
+"type": "message",
+"ts": "1793750177.904509",
+"user": "U10000110",
+"text": "Validate the upload size\n• <https://github.com/acme/cms/pull/359>\n• <https://github.com/acme/bolt/pull/7428|github.com/acme/bolt/pull/7428>\n• <https://github.com/acme/galaxy/pull/3029/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793744363.340109",
+"user": "U10000109",
+"text": "Handle an empty response from the search API\n<http://github.com/acme/deploy/pull/5007|deploy>"
+},
+{
+"type": "message",
+"ts": "1793744199.422709",
+"user": "U10000107",
+"text": "Speed up the nightly report\n• <https://github.com/acme/galaxy/pull/5202/>\n• <https://github.com/acme/echo/pull/6569|github.com/acme/echo/pull/6569>"
+},
+{
+"type": "message",
+"ts": "1793729168.898509",
+"user": "U10000104",
+"text": "[ABC-780] Add a health check endpoint\n<https://github.com/acme/deploy/pull/6067>"
+},
+{
+"type": "message",
+"ts": "1793716395.766709",
+"user": "U10000104",
+"text": "[ABC-943] Add retry to the export job\n• <https://github.com/Acme/Cms/pull/8672>\n• <https://github.com/acme/pubsite/pull/5586|pubsite#5586>\n• <https://github.com/acme/echo/pull/2885|echo#2885>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1793708800.951609",
+"user": "U10000102",
+"text": "[ABC-309] Tidy the config loader\n• <https://github.com/acme/connect/pull/5729|github.com/acme/connect/pull/5729>\n• <https://github.com/acme/catalog/pull/7641/>"
+},
+{
+"type": "message",
+"ts": "1793707738.180309",
+"user": "U10000104",
+"text": "[ABC-928] Add a health check endpoint\n• <https://github.com/acme/catalog/pull/4919|catalog#4919>\n• <https://github.com/acme/connect/pull/8304>"
+},
+{
+"type": "message",
+"ts": "1793683192.355209",
+"user": "U10000108",
+"text": "[No ticket] Handle an empty response from the search API\n<https://github.com/acme/agora/pull/825/>"
+},
+{
+"type": "message",
+"ts": "1793679913.039809",
+"user": "U10000112",
+"text": "[ABC-713] Add retry to the export job"
+},
+{
+"type": "message",
+"ts": "1793653427.272409",
+"user": "U10000110",
+"text": "[ABC-708] Fix pagination on the list view\n<https://github.com/acme/catalog/pull/2063/>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1793650822.143309",
+"user": "U10000108",
+"text": "Cache the settings lookup\n• <https://github.com/acme/mesh/pull/5448>\n• <http://github.com/acme/connect/pull/4088|connect>\n<!subteam^S1000001>",
+"thread_ts": "1793650822.143309"
+},
+{
+"type": "message",
+"ts": "1793646083.784909",
+"user": "U10000106",
+"text": "[ABC-306] Rename the status column\n<https://github.com/acme/cms/pull/3340>"
+},
+{
+"type": "message",
+"ts": "1793625977.638509",
+"user": "U10000108",
+"text": "Cache the settings lookup\n• <https://github.com/acme/deploy/pull/565/files|files>\n• <https://github.com/acme/agora/pull/3768/changes#top>\n<https://github.com/acme/handbook/blob/main/arch/pairing.md>"
+},
+{
+"type": "message",
+"ts": "1793601571.171209",
+"user": "U10000101",
+"text": "[No ticket] Rename the status column\n<http://github.com/acme/bolt/pull/7206|bolt>"
+},
+{
+"type": "message",
+"ts": "1793592021.710409",
+"user": "U10000110",
+"text": "[ABC-843] Add retry to the export job\n• <https://github.com/acme/mesh/pull/6801/changes#top>\n• <https://github.com/acme/deploy/pull/7914|deploy#7914>"
+},
+{
+"type": "message",
+"ts": "1793570721.196309",
+"user": "U10000102",
+"text": "[ABC-505] Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/2972/>\n• <http://github.com/acme/mesh/pull/5551|mesh>\n• <http://github.com/acme/agora/pull/5890|agora>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1793563064.353509",
+"user": "U10000103",
+"text": "[ABC-770] Tidy the config loader\n• <https://github.com/acme/slate/pull/6138>\n• ```https://github.com/acme/cms/pull/5576```"
+},
+{
+"type": "message",
+"ts": "1793468628.192009",
+"user": "U10000109",
+"text": "Cache the settings lookup\n<https://github.com/acme/echo/pull/617>"
+},
+{
+"type": "message",
+"ts": "1793451179.697109",
+"user": "U10000112",
+"text": "[ABC-683] Show a spinner while saving\n• <https://github.com/acme/slate/pull/2870>\n• <http://github.com/acme/mesh/pull/1626|mesh>\n• <https://github.com/acme/pubsite/pull/4411>\n• <https://github.com/acme/pubsite/pull/8743>"
+},
+{
+"type": "message",
+"ts": "1793409434.258209",
+"user": "U10000103",
+"text": "[ABC-678] Add retry to the export job\n<https://github.com/acme/pubsite/pull/6800|github.com/acme/pubsite/pull/6800>\nagain <https://github.com/acme/pubsite/pull/6800|#6800>"
+},
+{
+"type": "message",
+"ts": "1793360875.615609",
+"user": "U10000111",
+"text": "[ABC-481] Tidy the config loader\n<https://github.com/acme/deploy/pull/107|deploy#107>"
+},
+{
+"type": "message",
+"ts": "1793346552.981409",
+"user": "U10000103",
+"text": "[ABC-516] Cache the settings lookup\n• <https://github.com/acme/bolt/pull/8077/changes|bolt>\n• <https://github.com/acme/slate/pull/7193/changes#top>",
+"thread_ts": "1793346552.981409"
+},
+{
+"type": "message",
+"ts": "1793338616.203209",
+"user": "U10000106",
+"text": "[ABC-280] Validate the upload size\n<https://github.com/Acme/Pubsite/pull/4136>"
+},
+{
+"type": "message",
+"ts": "1793297233.655509",
+"user": "U10000104",
+"text": "[ABC-870] Remove the unused feature flag\n<http://github.com/acme/galaxy/pull/6230|galaxy>"
+},
+{
+"type": "message",
+"ts": "1793286822.541309",
+"user": "U10000108",
+"text": "[ABC-320] Add retry to the export job\n<https://github.com/acme/deploy/pull/302|deploy#302>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1793280315.016409",
+"user": "U10000103",
+"text": "[No ticket] Rename the status column\n<https://github.com/acme/deploy/pull/5580/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793277669.959609",
+"user": "U10000102",
+"text": "[ABC-261] Remove the unused feature flag\n<https://github.com/acme/cms/pull/5347>"
+},
+{
+"type": "message",
+"ts": "1793265909.436109",
+"user": "U10000102",
+"text": "Bump the logging library\n<https://github.com/acme/galaxy/pull/7443/files|files>"
+},
+{
+"type": "message",
+"ts": "1793252359.600209",
+"user": "U10000104",
+"text": "Rename the status column\n<https://github.com/acme/deploy/pull/7832/files|files>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1793250407.912209",
+"user": "U10000109",
+"text": "[ABC-785] Tidy the config loader\n<https://github.com/acme/catalog/pull/434|github.com/acme/catalog/pull/434>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1793199731.200100",
+"user": "U10000103",
+"text": "please review\n<https://github.com/acme/cms/pull/4101>"
+},
+{
+"type": "message",
+"ts": "1793193439.081509",
+"user": "U10000102",
+"text": "Bump the logging library\n<https://github.com/acme/catalog/pull/5645|catalog#5645>"
+},
+{
+"type": "message",
+"ts": "1793187865.429409",
+"user": "U10000104",
+"text": "[No ticket] Tidy the config loader\n<https://github.com/acme/mesh/pull/6166|github.com/acme/mesh/pull/6166>",
+"thread_ts": "1793187865.429409"
+},
+{
+"type": "message",
+"ts": "1793130934.260509",
+"user": "U10000110",
+"text": "[ABC-249] Speed up the nightly report\n• <https://github.com/acme/slate/pull/8205/changes|slate>\n• <https://github.com/acme/agora/pull/1682>\n• <https://github.com/acme/agora/pull/7795|github.com/acme/agora/pull/7795>"
+},
+{
+"type": "message",
+"ts": "1793108538.370709",
+"user": "U10000103",
+"text": "[ABC-732] Bump the logging library\n• <http://github.com/acme/galaxy/pull/8070|galaxy>\n• <https://github.com/acme/catalog/pull/1142|catalog#1142>"
+},
+{
+"type": "message",
+"ts": "1793044017.750109",
+"user": "U10000106",
+"text": "Remove the unused feature flag\n• <https://github.com/Acme/Deploy/pull/8373>\n• <https://github.com/acme/catalog/pull/7789|github.com/acme/catalog/pull/7789>\n• <https://github.com/acme/agora/pull/3029/changes#top>"
+},
+{
+"type": "message",
+"ts": "1793031901.130509",
+"user": "U10000104",
+"text": "[No ticket] Add a health check endpoint\n<https://github.com/acme/connect/pull/1679/changes|connect>\nagain <https://github.com/acme/connect/pull/1679|#1679>"
+},
+{
+"type": "message",
+"ts": "1793031394.635309",
+"user": "U10000106",
+"text": "[ABC-440] Tidy the config loader\n<https://github.com/acme/cms/pull/5539>"
+},
+{
+"type": "message",
+"ts": "1793026777.193409",
+"user": "U10000109",
+"text": "Validate the upload size\n<https://github.com/acme/bolt/pull/146>\nagain <https://github.com/acme/bolt/pull/146|#146>"
+},
+{
+"type": "message",
+"ts": "1792990718.511209",
+"user": "U10000106",
+"text": "[ABC-564] Cache the settings lookup\n<https://github.com/acme/bolt/pull/3994|github.com/acme/bolt/pull/3994>"
+},
+{
+"type": "message",
+"ts": "1792905215.886109",
+"user": "U10000112",
+"text": "[ABC-241] Bump the logging library\n```https://github.com/acme/cms/pull/6577```\nagain <https://github.com/acme/cms/pull/6577|#6577>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1792901201.416509",
+"user": "U10000104",
+"text": "Show a spinner while saving\n<https://github.com/Acme/Mesh/pull/7697>"
+},
+{
+"type": "message",
+"ts": "1792879393.363809",
+"user": "U10000110",
+"text": "Bump the logging library\n• <https://github.com/acme/galaxy/pull/8514>\n• <https://github.com/acme/galaxy/pull/8413|galaxy#8413>"
+},
+{
+"type": "message",
+"ts": "1792872442.500809",
+"user": "U10000102",
+"text": "[ABC-485] Remove the unused feature flag\n• <https://github.com/acme/pubsite/pull/8696/files|files>\n• <https://github.com/acme/galaxy/pull/4554|galaxy#4554>",
+"thread_ts": "1792872442.500809"
+},
+{
+"type": "message",
+"ts": "1792834817.394709",
+"user": "U10000109",
+"text": "[ABC-150] Remove the unused feature flag\n<https://github.com/acme/connect/pull/5551/changes#top>"
+},
+{
+"type": "message",
+"ts": "1792822398.000409",
+"user": "U10000106",
+"text": "[ABC-558] Tidy the config loader\n• <https://github.com/acme/bolt/pull/7315>\n• <https://github.com/acme/bolt/pull/1031|bolt#1031>\nagain <https://github.com/acme/bolt/pull/7315|#7315>"
+},
+{
+"type": "message",
+"ts": "1792820820.467609",
+"user": "U10000105",
+"text": "[No ticket] Cache the settings lookup\n• <https://github.com/acme/deploy/pull/6328>\n• <https://github.com/acme/catalog/pull/756/>\n• <https://github.com/acme/agora/pull/5583|github.com/acme/agora/pull/5583>"
+},
+{
+"type": "message",
+"ts": "1792811604.134509",
+"user": "U10000103",
+"text": "[ABC-280] Add a health check endpoint\n<https://github.com/acme/mesh/pull/1489|mesh#1489>"
+},
+{
+"type": "message",
+"ts": "1792799887.096109",
+"user": "U10000108",
+"text": "[ABC-258] Remove the unused feature flag\n• <https://github.com/acme/agora/pull/6698>\n• <https://github.com/acme/connect/pull/2853>"
+},
+{
+"type": "message",
+"ts": "1792778471.043309",
+"user": "U10000106",
+"text": "[ABC-594] Fix pagination on the list view\n```https://github.com/acme/agora/pull/1506```"
+},
+{
+"type": "message",
+"ts": "1792742026.890209",
+"user": "U10000112",
+"text": "Fix pagination on the list view\n<https://github.com/acme/galaxy/pull/3976/changes#top>"
+},
+{
+"type": "message",
+"ts": "1792709861.430009",
+"user": "U10000101",
+"text": "[ABC-243] Handle an empty response from the search API\n<https://github.com/acme/slate/pull/2861|slate#2861>"
+},
+{
+"type": "message",
+"ts": "1792667268.197709",
+"user": "U10000103",
+"text": "[ABC-361] Fix pagination on the list view\n<https://github.com/acme/echo/pull/662|echo#662>"
+},
+{
+"type": "message",
+"ts": "1792646895.419809",
+"user": "U10000112",
+"text": "[ABC-127] Show a spinner while saving\n• <https://github.com/Acme/Pubsite/pull/2316>\n• <https://github.com/acme/connect/pull/4687/files|files>\n• <https://github.com/acme/deploy/pull/6633>"
+},
+{
+"type": "message",
+"ts": "1792636009.181809",
+"user": "U10000112",
+"text": "[ABC-559] Fix pagination on the list view\n<http://github.com/acme/mesh/pull/5831|mesh>",
+"thread_ts": "1792636009.181809"
+},
+{
+"type": "message",
+"ts": "1792610757.948609",
+"user": "U10000106",
+"text": "[ABC-117] Handle an empty response from the search API\n<https://github.com/acme/bolt/pull/5885|bolt#5885>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1792488190.769309",
+"user": "U10000112",
+"text": "Add retry to the export job\n```https://github.com/acme/connect/pull/4700```"
+},
+{
+"type": "message",
+"ts": "1792396935.815309",
+"user": "U10000106",
+"text": "[ABC-251] Handle an empty response from the search API\n• <https://github.com/acme/deploy/pull/2127/changes#top>\n• <https://github.com/Acme/Bolt/pull/1518>\n• <https://github.com/acme/connect/pull/7473|connect#7473>"
+},
+{
+"type": "message",
+"ts": "1792374659.120709",
+"user": "U10000109",
+"text": "Fix pagination on the list view\n• ```https://github.com/acme/catalog/pull/2063```\n• <https://github.com/acme/galaxy/pull/159/changes|galaxy>\n• <https://github.com/Acme/Connect/pull/4341>\n• <https://github.com/acme/mesh/pull/5760/files|files>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1792367821.161309",
+"user": "U10000104",
+"text": "[ABC-186] Add retry to the export job\n• <https://github.com/acme/agora/pull/5287/changes#top>\n• <https://github.com/acme/galaxy/pull/2582/>\n• <https://github.com/acme/catalog/pull/7475/changes#top>\n• <https://github.com/acme/agora/pull/6476>"
+},
+{
+"type": "message",
+"ts": "1792348685.201909",
+"user": "U10000105",
+"text": "[ABC-708] Show a spinner while saving\n• <https://github.com/Acme/Connect/pull/4590>\n• <https://github.com/acme/echo/pull/489/changes|echo>\n• <https://github.com/acme/cms/pull/7582/changes#top>\n• <https://github.com/acme/bolt/pull/3513|bolt#3513>"
+},
+{
+"type": "message",
+"ts": "1792304038.371609",
+"user": "U10000107",
+"text": "Remove the unused feature flag\n<https://github.com/acme/pubsite/pull/6009>"
+},
+{
+"type": "message",
+"ts": "1792290019.385509",
+"user": "U10000107",
+"text": "[ABC-548] Bump the logging library\n<https://github.com/acme/cms/pull/8007/changes#top>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1792169429.791609",
+"user": "U10000107",
+"text": "Tidy the config loader\n• <https://github.com/acme/echo/pull/5664|echo#5664>\n• <https://github.com/acme/pubsite/pull/5411|pubsite#5411>"
+},
+{
+"type": "message",
+"ts": "1792153970.676309",
+"user": "U10000107",
+"text": "[ABC-176] Fix pagination on the list view\n• ```https://github.com/acme/connect/pull/4732```\n• <https://github.com/acme/agora/pull/1506/changes|agora>\n• <https://github.com/acme/bolt/pull/4325|bolt#4325>"
+},
+{
+"type": "message",
+"ts": "1792138003.059709",
+"user": "U10000108",
+"text": "Add a health check endpoint\n<https://github.com/acme/deploy/pull/1039|deploy#1039>",
+"thread_ts": "1792138003.059709"
+},
+{
+"type": "message",
+"ts": "1792130154.793309",
+"user": "U10000106",
+"text": "Tidy the config loader\n• <https://github.com/acme/mesh/pull/8836>\n• <https://github.com/acme/connect/pull/511/changes|connect>"
+},
+{
+"type": "message",
+"ts": "1792108139.609909",
+"user": "U10000103",
+"text": "[ABC-794] Bump the logging library\n<https://github.com/acme/connect/pull/8224|connect#8224>"
+},
+{
+"type": "message",
+"ts": "1792094846.719309",
+"user": "U10000108",
+"text": "[ABC-318] Cache the settings lookup\n<https://github.com/acme/catalog/pull/5135|catalog#5135>"
+},
+{
+"type": "message",
+"ts": "1792089114.212709",
+"user": "U10000108",
+"text": "[ABC-945] Bump the logging library\n• <https://github.com/acme/catalog/pull/5109/>\n• <https://github.com/Acme/Cms/pull/2289>"
+},
+{
+"type": "message",
+"ts": "1792054500.025709",
+"user": "U10000101",
+"text": "[ABC-610] Add retry to the export job\n• <https://github.com/acme/slate/pull/4133/changes|slate>\n• <https://github.com/acme/cms/pull/4956>\n• <https://github.com/acme/pubsite/pull/6925/files|files>"
+},
+{
+"type": "message",
+"ts": "1792034558.909809",
+"user": "U10000101",
+"text": "[ABC-276] Add retry to the export job\n• <https://github.com/acme/connect/pull/6312>\n• <https://github.com/acme/echo/pull/6675|echo#6675>\n• <https://github.com/acme/galaxy/pull/83/files|files>\n• <https://github.com/acme/mesh/pull/1506>"
+},
+{
+"type": "message",
+"ts": "1792013892.226409",
+"user": "U10000109",
+"text": "[ABC-471] Cache the settings lookup\n• <https://github.com/acme/deploy/pull/3989>\n• ```https://github.com/acme/pubsite/pull/4673```"
+},
+{
+"type": "message",
+"ts": "1792009860.208509",
+"user": "U10000104",
+"text": "[ABC-588] Add retry to the export job\n• <https://github.com/acme/slate/pull/8332/changes|slate>\n• <https://github.com/acme/bolt/pull/2053/>\n• <https://github.com/acme/bolt/pull/1787>"
+},
+{
+"type": "message",
+"ts": "1791995574.462409",
+"user": "U10000101",
+"text": "Add a health check endpoint\n<https://github.com/acme/mesh/pull/2703|mesh#2703>"
+},
+{
+"type": "message",
+"ts": "1791944571.139409",
+"user": "U10000104",
+"text": "Bump the logging library\n<https://github.com/acme/catalog/pull/7360/>"
+},
+{
+"type": "message",
+"ts": "1791919652.968909",
+"user": "U10000104",
+"text": "[No ticket] Show a spinner while saving\n<https://github.com/acme/catalog/pull/6806/>",
+"thread_ts": "1791919652.968909"
+},
+{
+"type": "message",
+"ts": "1791896295.871209",
+"user": "U10000104",
+"text": "[ABC-758] Rename the status column\n<https://github.com/acme/connect/pull/5009/files|files>\n<https://git.example.com/github/catalog/pulls/5>"
+},
+{
+"type": "message",
+"ts": "1791893725.696109",
+"user": "U10000110",
+"text": "[ABC-895] Show a spinner while saving\n<https://github.com/acme/cms/pull/523>"
+},
+{
+"type": "message",
+"ts": "1791883717.388909",
+"user": "U10000111",
+"text": "[ABC-606] Rename the status column\n<https://github.com/acme/pubsite/pull/3224|github.com/acme/pubsite/pull/3224>\nagain <https://github.com/acme/pubsite/pull/3224|#3224>"
+},
+{
+"type": "message",
+"ts": "1791816473.071709",
+"user": "U10000112",
+"text": "Cache the settings lookup\n<https://github.com/acme/agora/pull/8108/changes#top>"
+},
+{
+"type": "message",
+"ts": "1791800113.675109",
+"user": "U10000103",
+"text": "[ABC-360] Speed up the nightly report\n<https://github.com/acme/connect/pull/1287>"
+},
+{
+"type": "message",
+"ts": "1791745459.010209",
+"user": "U10000106",
+"text": "Show a spinner while saving\n<http://github.com/acme/slate/pull/5880|slate>\nagain <https://github.com/acme/slate/pull/5880|#5880>"
+},
+{
+"type": "message",
+"ts": "1791713112.601709",
+"user": "U10000109",
+"text": "[ABC-815] Add a health check endpoint\n<https://github.com/acme/slate/pull/6699/>"
+},
+{
+"type": "message",
+"ts": "1791692118.407409",
+"user": "U10000108",
+"text": "[ABC-766] Bump the logging library\n• <https://github.com/acme/mesh/pull/3073|mesh#3073>\n• <https://github.com/acme/catalog/pull/3337>"
+},
+{
+"type": "message",
+"ts": "1791644057.173109",
+"user": "U10000105",
+"text": "[ABC-317] Cache the settings lookup\n<https://github.com/Acme/Echo/pull/1388>"
+},
+{
+"type": "message",
+"ts": "1791641888.247009",
+"user": "U10000109",
+"text": "Fix pagination on the list view\n• <https://github.com/acme/cms/pull/90>\n• <https://github.com/acme/pubsite/pull/5779/changes|pubsite>\n• <https://github.com/acme/mesh/pull/1413>\n• <https://github.com/acme/deploy/pull/5462/>"
+},
+{
+"type": "message",
+"ts": "1791636675.533909",
+"user": "U10000108",
+"text": "Bump the logging library\n<https://github.com/acme/pubsite/pull/1045|pubsite#1045>",
+"thread_ts": "1791636675.533909"
+},
+{
+"type": "message",
+"ts": "1791612471.169709",
+"user": "U10000102",
+"text": "Validate the upload size\n<https://github.com/acme/mesh/pull/8797|mesh#8797>"
+},
+{
+"type": "message",
+"ts": "1791611207.639209",
+"user": "U10000102",
+"text": "[ABC-639] Remove the unused feature flag\n• ```https://github.com/acme/connect/pull/1593```\n• <https://github.com/acme/connect/pull/1874>\n• <https://github.com/acme/galaxy/pull/4945>"
+},
+{
+"type": "message",
+"ts": "1791606560.861609",
+"user": "U10000104",
+"text": "[ABC-884] Show a spinner while saving\n<https://github.com/acme/bolt/pull/8446>"
+},
+{
+"type": "message",
+"ts": "1791597309.841409",
+"user": "U10000101",
+"text": "Rename the status column\n<http://github.com/acme/connect/pull/3087|connect>"
+},
+{
+"type": "message",
+"ts": "1791550976.966509",
+"user": "U10000101",
+"text": "[ABC-650] Rename the status column\n<https://github.com/acme/galaxy/pull/3205|galaxy#3205>"
+},
+{
+"type": "message",
+"ts": "1791530192.947509",
+"user": "U10000112",
+"text": "[ABC-934] Fix pagination on the list view\n<http://github.com/acme/deploy/pull/4075|deploy>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1791498711.000309",
+"user": "U10000101",
+"text": "[ABC-217] Validate the upload size\n<https://github.com/acme/slate/pull/8064|github.com/acme/slate/pull/8064>"
+},
+{
+"type": "message",
+"ts": "1791486808.668109",
+"user": "U10000104",
+"text": "[ABC-158] Cache the settings lookup\n<https://github.com/acme/agora/pull/647/>"
+},
+{
+"type": "message",
+"ts": "1791482907.730109",
+"user": "U10000111",
+"text": "[ABC-810] Show a spinner while saving\n<https://github.com/acme/bolt/pull/6779>"
+},
+{
+"type": "message",
+"ts": "1791458877.311509",
+"user": "U10000101",
+"text": "[ABC-941] Speed up the nightly report\n• <https://github.com/acme/deploy/pull/1417|deploy#1417>\n• <https://github.com/acme/deploy/pull/4294>"
+},
+{
+"type": "message",
+"ts": "1791295673.544709",
+"user": "U10000104",
+"text": "[ABC-402] Show a spinner while saving\n• <https://github.com/Acme/Slate/pull/4683>\n• <http://github.com/acme/galaxy/pull/4232|galaxy>",
+"thread_ts": "1791295673.544709"
+},
+{
+"type": "message",
+"ts": "1791266689.459009",
+"user": "U10000104",
+"text": "[No ticket] Show a spinner while saving\n<https://github.com/acme/agora/pull/8048/changes|agora>"
+},
+{
+"type": "message",
+"ts": "1791265041.446909",
+"user": "U10000107",
+"text": "[ABC-475] Add retry to the export job\n<https://github.com/acme/mesh/pull/2864|github.com/acme/mesh/pull/2864>"
+},
+{
+"type": "message",
+"ts": "1791234845.695109",
+"user": "U10000106",
+"text": "[ABC-864] Show a spinner while saving\n• <https://github.com/acme/echo/pull/6945|echo#6945>\n• <https://github.com/acme/cms/pull/4652|github.com/acme/cms/pull/4652>\n• <https://github.com/acme/mesh/pull/8800/>\nagain <https://github.com/acme/echo/pull/6945|#6945>"
+},
+{
+"type": "message",
+"ts": "1791135193.772909",
+"user": "U10000112",
+"text": "[ABC-992] Handle an empty response from the search API\n<https://github.com/acme/connect/pull/5843>"
+},
+{
+"type": "message",
+"ts": "1791132714.669209",
+"user": "U10000103",
+"text": "[ABC-323] Speed up the nightly report\n• <http://github.com/acme/pubsite/pull/268|pubsite>\n• <https://github.com/acme/agora/pull/4050>\n• <https://github.com/acme/galaxy/pull/5652>"
+},
+{
+"type": "message",
+"ts": "1791121225.764809",
+"user": "U10000104",
+"text": "Fix pagination on the list view\n<https://github.com/acme/agora/pull/1213/>"
+},
+{
+"type": "message",
+"ts": "1791048493.280809",
+"user": "U10000103",
+"text": "[ABC-550] Add a health check endpoint\n• <https://github.com/acme/slate/pull/951|slate#951>\n• <https://github.com/acme/agora/pull/5752/changes|agora>\n• <https://github.com/acme/connect/pull/7182/>"
+},
+{
+"type": "message",
+"ts": "1790996800.186909",
+"user": "U10000109",
+"text": "[ABC-104] Fix pagination on the list view"
+},
+{
+"type": "message",
+"ts": "1790874753.312509",
+"user": "U10000106",
+"text": "Rename the status column\n<https://github.com/acme/pubsite/pull/6605|pubsite#6605>"
+},
+{
+"type": "message",
+"ts": "1790848912.503009",
+"user": "U10000112",
+"text": "[ABC-579] Add retry to the export job\n<https://github.com/acme/catalog/pull/618>"
+},
+{
+"type": "message",
+"ts": "1790848084.651209",
+"user": "U10000102",
+"text": "[ABC-756] Add a health check endpoint\n• <https://github.com/acme/mesh/pull/3283/>\n• <https://github.com/acme/slate/pull/2679/changes|slate>"
+},
+{
+"type": "message",
+"ts": "1790815962.636509",
+"user": "U10000102",
+"text": "Add retry to the export job\n<https://github.com/acme/pubsite/pull/3324>",
+"thread_ts": "1790815962.636509"
+},
+{
+"type": "message",
+"ts": "1790815025.667009",
+"user": "U10000110",
+"text": "[ABC-369] Add a health check endpoint\n<https://github.com/acme/catalog/pull/62>"
+},
+{
+"type": "message",
+"ts": "1790798155.673009",
+"user": "U10000103",
+"text": "Remove the unused feature flag\n<https://github.com/acme/slate/pull/1550|slate#1550>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1790761930.840109",
+"user": "U10000103",
+"text": "[ABC-605] Add a health check endpoint\n• <https://github.com/acme/galaxy/pull/4828/>\n• <http://github.com/acme/slate/pull/1641|slate>"
+},
+{
+"type": "message",
+"ts": "1790740367.530209",
+"user": "U10000101",
+"text": "[ABC-931] Show a spinner while saving\n```https://github.com/acme/agora/pull/5540```"
+},
+{
+"type": "message",
+"ts": "1790705085.732209",
+"user": "U10000112",
+"text": "[ABC-951] Fix pagination on the list view\n<https://github.com/acme/echo/pull/3023/>"
+},
+{
+"type": "message",
+"ts": "1790695170.962309",
+"user": "U10000108",
+"text": "[No ticket] Rename the status column\n<https://github.com/acme/catalog/pull/4588>\nagain <https://github.com/acme/catalog/pull/4588|#4588>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1790601740.903809",
+"user": "U10000111",
+"text": "[ABC-548] Rename the status column\n• <https://github.com/acme/catalog/pull/617/>\n• <https://github.com/acme/agora/pull/424/changes|agora>"
+},
+{
+"type": "message",
+"ts": "1790577996.585709",
+"user": "U10000101",
+"text": "[ABC-675] Tidy the config loader\n```https://github.com/acme/pubsite/pull/548```\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1790577229.157209",
+"user": "U10000105",
+"text": "[ABC-855] Show a spinner while saving\n• <https://github.com/acme/connect/pull/8644>\n• <https://github.com/acme/cms/pull/1185/changes#top>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1790546808.840309",
+"user": "U10000103",
+"text": "[ABC-511] Validate the upload size\n• <https://github.com/acme/cms/pull/5878>\n• <https://github.com/acme/agora/pull/118>\n• <https://github.com/acme/cms/pull/1568|cms#1568>\n• <https://github.com/acme/mesh/pull/5846/files|files>\n<https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1790535531.203809",
+"user": "U10000109",
+"text": "[No ticket] Add a health check endpoint\n<https://github.com/acme/mesh/pull/577|github.com/acme/mesh/pull/577>",
+"thread_ts": "1790535531.203809"
+},
+{
+"type": "message",
+"ts": "1790505126.527109",
+"user": "U10000102",
+"text": "[ABC-572] Bump the logging library\n• ```https://github.com/acme/deploy/pull/1082```\n• <https://github.com/acme/pubsite/pull/6045>"
+},
+{
+"type": "message",
+"ts": "1790488058.160509",
+"user": "U10000103",
+"text": "[ABC-379] Speed up the nightly report\n<https://github.com/acme/slate/pull/1113/changes|slate>"
+},
+{
+"type": "message",
+"ts": "1790472110.362209",
+"user": "U10000104",
+"text": "[ABC-619] Speed up the nightly report\n<https://github.com/acme/catalog/pull/8080>"
+},
+{
+"type": "message",
+"ts": "1790416427.938509",
+"user": "U10000102",
+"text": "[ABC-230] Remove the unused feature flag"
+},
+{
+"type": "message",
+"ts": "1790327364.791909",
+"user": "U10000104",
+"text": "Fix pagination on the list view\n• <https://github.com/acme/echo/pull/6030|echo#6030>\n• <https://github.com/acme/slate/pull/1498|slate#1498>"
+},
+{
+"type": "message",
+"ts": "1790292507.311509",
+"user": "U10000109",
+"text": "Rename the status column\n<https://github.com/acme/connect/pull/7736/changes|connect>\nagain <https://github.com/acme/connect/pull/7736|#7736>"
+},
+{
+"type": "message",
+"ts": "1790264943.420809",
+"user": "U10000112",
+"text": "[ABC-319] Remove the unused feature flag\n<https://github.com/acme/cms/pull/8361/changes#top>"
+},
+{
+"type": "message",
+"ts": "1790239224.334109",
+"user": "U10000112",
+"text": "Speed up the nightly report\n<https://github.com/Acme/Bolt/pull/1420>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1790235867.299409",
+"user": "U10000106",
+"text": "[ABC-417] Fix pagination on the list view\n<https://github.com/acme/connect/pull/4993/files|files>"
+},
+{
+"type": "message",
+"ts": "1790190089.480409",
+"user": "U10000103",
+"text": "Validate the upload size\n• <https://github.com/acme/deploy/pull/4261>\n• <https://github.com/Acme/Connect/pull/6060>"
+},
+{
+"type": "message",
+"ts": "1790142610.501709",
+"user": "U10000111",
+"text": "[ABC-526] Add retry to the export job\n<https://github.com/acme/connect/pull/5247/changes#top>"
+},
+{
+"type": "message",
+"ts": "1790134641.737209",
+"user": "U10000104",
+"text": "Bump the logging library\n<https://github.com/acme/bolt/pull/3280>\nsee github.com/acme/catalog/pull/8998 (no scheme)",
+"thread_ts": "1790134641.737209"
+},
+{
+"type": "message",
+"ts": "1790084876.253109",
+"user": "U10000101",
+"text": "[ABC-853] Validate the upload size\n<https://github.com/acme/bolt/pull/8248/>"
+},
+{
+"type": "message",
+"ts": "1790064677.902209",
+"user": "U10000108",
+"text": "[ABC-230] Handle an empty response from the search API\n• <https://github.com/acme/agora/pull/716|github.com/acme/agora/pull/716>\n• ```https://github.com/acme/cms/pull/4624```\n• <https://github.com/acme/catalog/pull/7440|github.com/acme/catalog/pull/7440>\n• <https://github.com/Acme/Pubsite/pull/4639>"
+},
+{
+"type": "message",
+"ts": "1790060783.961709",
+"user": "U10000111",
+"text": "[ABC-976] Bump the logging library\n<https://github.com/acme/slate/pull/625>"
+},
+{
+"type": "message",
+"ts": "1790038937.316509",
+"user": "U10000108",
+"text": "[ABC-443] Show a spinner while saving\n• <https://github.com/acme/bolt/pull/1309>\n• <https://github.com/acme/catalog/pull/2631/files|files>\n• <https://github.com/acme/deploy/pull/7234|github.com/acme/deploy/pull/7234>\n• <https://github.com/acme/catalog/pull/5693|github.com/acme/catalog/pull/5693>"
+},
+{
+"type": "message",
+"ts": "1790020089.894709",
+"user": "U10000106",
+"text": "Tidy the config loader\n• <http://github.com/acme/catalog/pull/3979|catalog>\n• <https://github.com/acme/catalog/pull/7359|catalog#7359>"
+},
+{
+"type": "message",
+"ts": "1789970372.355009",
+"user": "U10000109",
+"text": "[ABC-711] Tidy the config loader\n```https://github.com/acme/catalog/pull/7638```"
+},
+{
+"type": "message",
+"ts": "1789946952.575709",
+"user": "U10000102",
+"text": "[ABC-242] Cache the settings lookup\n<https://github.com/acme/galaxy/pull/4637>\nagain <https://github.com/acme/galaxy/pull/4637|#4637>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1789898489.305609",
+"user": "U10000101",
+"text": "[ABC-406] Show a spinner while saving\n<https://github.com/acme/deploy/pull/2664>"
+},
+{
+"type": "message",
+"ts": "1789771180.958909",
+"user": "U10000111",
+"text": "[ABC-615] Bump the logging library\n<https://github.com/acme/catalog/pull/5232/files|files>"
+},
+{
+"type": "message",
+"ts": "1789758445.227809",
+"user": "U10000110",
+"text": "[ABC-268] Add a health check endpoint\n• <https://github.com/acme/deploy/pull/2418>\n• <https://github.com/acme/deploy/pull/3448|deploy#3448>"
+},
+{
+"type": "message",
+"ts": "1789752248.545109",
+"user": "U10000111",
+"text": "[ABC-814] Validate the upload size\n• <https://github.com/acme/mesh/pull/3791/changes|mesh>\n• <https://github.com/acme/galaxy/pull/1526>\n• <https://github.com/acme/catalog/pull/5394/changes|catalog>\nagain <https://github.com/acme/mesh/pull/3791|#3791>",
+"thread_ts": "1789752248.545109"
+},
+{
+"type": "message",
+"ts": "1789704439.932909",
+"user": "U10000109",
+"text": "[ABC-902] Tidy the config loader\n• <https://github.com/acme/galaxy/pull/2546>\n• <https://github.com/Acme/Galaxy/pull/4531>"
+},
+{
+"type": "message",
+"ts": "1789701119.768409",
+"user": "U10000101",
+"text": "[No ticket] Remove the unused feature flag\n• <https://github.com/acme/echo/pull/8446|echo#8446>\n• <https://github.com/Acme/Deploy/pull/7112>"
+},
+{
+"type": "message",
+"ts": "1789687460.082409",
+"user": "U10000108",
+"text": "[No ticket] Handle an empty response from the search API\n<https://github.com/acme/catalog/pull/3708|github.com/acme/catalog/pull/3708>"
+},
+{
+"type": "message",
+"ts": "1789605052.588709",
+"user": "U10000109",
+"text": "Add a health check endpoint\n<https://github.com/acme/mesh/pull/423|github.com/acme/mesh/pull/423>\nagain <https://github.com/acme/mesh/pull/423|#423>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1789577574.543009",
+"user": "U10000103",
+"text": "[ABC-522] Validate the upload size\n<https://github.com/acme/agora/pull/8479/changes|agora>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1789575010.699609",
+"user": "U10000103",
+"text": "Show a spinner while saving\n<https://github.com/acme/cms/pull/3313|github.com/acme/cms/pull/3313>"
+},
+{
+"type": "message",
+"ts": "1789487958.289209",
+"user": "U10000108",
+"text": "[ABC-497] Tidy the config loader\n• <https://github.com/acme/mesh/pull/5675/changes#top>\n• <https://github.com/acme/agora/pull/6730/>\n• ```https://github.com/acme/cms/pull/3106```"
+},
+{
+"type": "message",
+"ts": "1789459874.459509",
+"user": "U10000109",
+"text": "[No ticket] Show a spinner while saving\n• <https://github.com/acme/mesh/pull/5872/>\n• <https://github.com/Acme/Echo/pull/6544>"
+},
+{
+"type": "message",
+"ts": "1789458978.969509",
+"user": "U10000102",
+"text": "[ABC-820] Cache the settings lookup\n• <https://github.com/acme/catalog/pull/3740|catalog#3740>\n• <https://github.com/acme/slate/pull/8724>\n• <http://github.com/acme/deploy/pull/7857|deploy>"
+},
+{
+"type": "message",
+"ts": "1789458376.056109",
+"user": "U10000104",
+"text": "[ABC-881] Fix pagination on the list view\n```https://github.com/acme/echo/pull/8649```"
+},
+{
+"type": "message",
+"ts": "1789403752.249809",
+"user": "U10000103",
+"text": "Handle an empty response from the search API\n```https://github.com/acme/connect/pull/5251```\nsee github.com/acme/catalog/pull/8998 (no scheme)",
+"thread_ts": "1789403752.249809"
+},
+{
+"type": "message",
+"ts": "1789344624.779009",
+"user": "U10000106",
+"text": "[ABC-837] Bump the logging library\n<https://github.com/acme/connect/pull/5078|github.com/acme/connect/pull/5078>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1789329293.055209",
+"user": "U10000104",
+"text": "[ABC-367] Show a spinner while saving\n<https://github.com/Acme/Agora/pull/8437>"
+},
+{
+"type": "message",
+"ts": "1789324210.431609",
+"user": "U10000109",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/echo/pull/4611|echo#4611>"
+},
+{
+"type": "message",
+"ts": "1789285613.546209",
+"user": "U10000104",
+"text": "[ABC-483] Validate the upload size\n• <https://github.com/acme/pubsite/pull/7726|github.com/acme/pubsite/pull/7726>\n• <https://github.com/acme/connect/pull/3460|connect#3460>"
+},
+{
+"type": "message",
+"ts": "1789282179.563209",
+"user": "U10000102",
+"text": "[ABC-288] Validate the upload size\n• <https://github.com/acme/mesh/pull/4439|mesh#4439>\n• <http://github.com/acme/slate/pull/3373|slate>\n• <https://github.com/acme/echo/pull/2261/changes#top>"
+},
+{
+"type": "message",
+"ts": "1789226972.568909",
+"user": "U10000106",
+"text": "[ABC-599] Speed up the nightly report\n<https://github.com/acme/agora/pull/4695/files|files>"
+},
+{
+"type": "message",
+"ts": "1789222747.865509",
+"user": "U10000105",
+"text": "Cache the settings lookup\n• <https://github.com/acme/catalog/pull/8121|catalog#8121>\n• <https://github.com/acme/catalog/pull/1173/files|files>"
+},
+{
+"type": "message",
+"ts": "1789219776.249509",
+"user": "U10000103",
+"text": "Add retry to the export job\n<https://github.com/acme/deploy/pull/5336/files|files>"
+},
+{
+"type": "message",
+"ts": "1789217410.732309",
+"user": "U10000111",
+"text": "[ABC-774] Bump the logging library\n<https://github.com/acme/pubsite/pull/4930|github.com/acme/pubsite/pull/4930>"
+},
+{
+"type": "message",
+"ts": "1789192059.655009",
+"user": "U10000104",
+"text": "[No ticket] Handle an empty response from the search API\n<https://github.com/acme/slate/pull/4186>\nagain <https://github.com/acme/slate/pull/4186|#4186>"
+},
+{
+"type": "message",
+"ts": "1789108889.225609",
+"user": "U10000101",
+"text": "Add retry to the export job\n• <https://github.com/acme/galaxy/pull/8789|galaxy#8789>\n• <https://github.com/acme/slate/pull/2412/changes|slate>\n• <https://github.com/acme/connect/pull/7985/changes|connect>",
+"thread_ts": "1789108889.225609"
+},
+{
+"type": "message",
+"ts": "1789097582.869609",
+"user": "U10000110",
+"text": "[ABC-175] Cache the settings lookup\n• <http://github.com/acme/slate/pull/4230|slate>\n• <https://github.com/acme/pubsite/pull/2953|github.com/acme/pubsite/pull/2953>"
+},
+{
+"type": "message",
+"ts": "1789018632.502709",
+"user": "U10000105",
+"text": "[No ticket] Show a spinner while saving\n<https://github.com/acme/slate/pull/4035/>"
+},
+{
+"type": "message",
+"ts": "1789010559.258509",
+"user": "U10000104",
+"text": "[ABC-753] Show a spinner while saving\n<https://github.com/acme/pubsite/pull/7604|pubsite#7604>"
+},
+{
+"type": "message",
+"ts": "1788956384.829809",
+"user": "U10000107",
+"text": "[ABC-423] Show a spinner while saving\n• <https://github.com/acme/pubsite/pull/1837|pubsite#1837>\n• <https://github.com/acme/bolt/pull/3587|bolt#3587>"
+},
+{
+"type": "message",
+"ts": "1788946165.213609",
+"user": "U10000106",
+"text": "Tidy the config loader\n<http://github.com/acme/agora/pull/6728|agora>"
+},
+{
+"type": "message",
+"ts": "1788919339.441409",
+"user": "U10000112",
+"text": "Remove the unused feature flag\n<https://github.com/acme/deploy/pull/620>"
+},
+{
+"type": "message",
+"ts": "1788894278.875609",
+"user": "U10000102",
+"text": "[ABC-484] Tidy the config loader\n<https://github.com/acme/catalog/pull/7241|catalog#7241>"
+},
+{
+"type": "message",
+"ts": "1788846628.479209",
+"user": "U10000111",
+"text": "[ABC-405] Remove the unused feature flag\n<https://github.com/acme/cms/pull/5532/changes#top>"
+},
+{
+"type": "message",
+"ts": "1788817665.461709",
+"user": "U10000104",
+"text": "[ABC-938] Show a spinner while saving\n<https://github.com/acme/agora/pull/4591|agora#4591>"
+},
+{
+"type": "message",
+"ts": "1788813701.839909",
+"user": "U10000109",
+"text": "Speed up the nightly report\n<https://github.com/acme/agora/pull/7300|github.com/acme/agora/pull/7300>"
+},
+{
+"type": "message",
+"ts": "1788807876.970609",
+"user": "U10000106",
+"text": "[ABC-543] Speed up the nightly report\n<https://github.com/acme/slate/pull/1185>\n<https://github.com/acme/catalog/actions/runs/101/job/202?pr=3|ci>",
+"thread_ts": "1788807876.970609"
+},
+{
+"type": "message",
+"ts": "1788744765.544909",
+"user": "U10000111",
+"text": "Rename the status column\n<https://github.com/acme/echo/pull/190/files|files>"
+},
+{
+"type": "message",
+"ts": "1788695236.941009",
+"user": "U10000107",
+"text": "[ABC-490] Validate the upload size\n• <https://github.com/acme/echo/pull/5423>\n• <http://github.com/acme/cms/pull/8590|cms>\n• <https://github.com/acme/mesh/pull/1373>"
+},
+{
+"type": "message",
+"ts": "1788689700.111709",
+"user": "U10000101",
+"text": "Remove the unused feature flag\n<https://github.com/acme/pubsite/pull/5320/files|files>"
+},
+{
+"type": "message",
+"ts": "1788683925.474309",
+"user": "U10000109",
+"text": "[ABC-362] Remove the unused feature flag"
+},
+{
+"type": "message",
+"ts": "1788679312.144109",
+"user": "U10000112",
+"text": "[ABC-985] Fix pagination on the list view\n• <https://github.com/acme/agora/pull/4640/changes|agora>\n• <https://github.com/acme/cms/pull/874/changes#top>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1788673367.283909",
+"user": "U10000104",
+"text": "[ABC-544] Tidy the config loader\n• <https://github.com/acme/echo/pull/6161|github.com/acme/echo/pull/6161>\n• <https://github.com/acme/agora/pull/6711|agora#6711>\n• <https://github.com/Acme/Bolt/pull/3443>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1788670680.174109",
+"user": "U10000111",
+"text": "[ABC-192] Remove the unused feature flag"
+},
+{
+"type": "message",
+"ts": "1788670191.727009",
+"user": "U10000103",
+"text": "Show a spinner while saving\n<https://github.com/acme/agora/pull/1824/files|files>\nagain <https://github.com/acme/agora/pull/1824|#1824>\n<https://github.com/acme/catalog/actions/runs/101/job/202?pr=3|ci>"
+},
+{
+"type": "message",
+"ts": "1788634278.276009",
+"user": "U10000107",
+"text": "Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/7090/changes|galaxy>\n• <https://github.com/acme/deploy/pull/5945>\n• <https://github.com/acme/connect/pull/5620>"
+},
+{
+"type": "message",
+"ts": "1788617674.560709",
+"user": "U10000107",
+"text": "[No ticket] Add a health check endpoint\n• <https://github.com/acme/connect/pull/974|github.com/acme/connect/pull/974>\n• <https://github.com/acme/deploy/pull/3614>"
+},
+{
+"type": "message",
+"ts": "1788616159.616909",
+"user": "U10000107",
+"text": "Bump the logging library\n<https://github.com/acme/pubsite/pull/1842>"
+},
+{
+"type": "message",
+"ts": "1788598296.579609",
+"user": "U10000109",
+"text": "[ABC-554] Remove the unused feature flag\n• <https://github.com/acme/catalog/pull/3133|github.com/acme/catalog/pull/3133>\n• <https://github.com/acme/deploy/pull/2896>"
+},
+{
+"type": "message",
+"ts": "1788567131.508309",
+"user": "U10000110",
+"text": "Tidy the config loader\n<https://github.com/acme/bolt/pull/3876/files|files>",
+"thread_ts": "1788567131.508309"
+},
+{
+"type": "message",
+"ts": "1788539764.293009",
+"user": "U10000107",
+"text": "[ABC-375] Show a spinner while saving\n• <https://github.com/acme/echo/pull/7512|github.com/acme/echo/pull/7512>\n• <https://github.com/acme/galaxy/pull/5226>\n• <https://github.com/acme/deploy/pull/183|github.com/acme/deploy/pull/183>\n• <https://github.com/acme/pubsite/pull/655>"
+},
+{
+"type": "message",
+"ts": "1788527094.324709",
+"user": "U10000108",
+"text": "[ABC-683] Handle an empty response from the search API\n<https://github.com/acme/mesh/pull/4505>"
+},
+{
+"type": "message",
+"ts": "1788442518.707109",
+"user": "U10000111",
+"text": "[No ticket] Tidy the config loader\n• <http://github.com/acme/pubsite/pull/8070|pubsite>\n• <https://github.com/acme/galaxy/pull/355/changes#top>"
+},
+{
+"type": "message",
+"ts": "1788393519.338609",
+"user": "U10000106",
+"text": "Validate the upload size\n• <https://github.com/acme/mesh/pull/2031|github.com/acme/mesh/pull/2031>\n• ```https://github.com/acme/agora/pull/7245```\n• <https://github.com/acme/cms/pull/8552/>"
+},
+{
+"type": "message",
+"ts": "1788289950.504509",
+"user": "U10000110",
+"text": "[No ticket] Remove the unused feature flag\n<https://github.com/acme/mesh/pull/1360>"
+},
+{
+"type": "message",
+"ts": "1788194242.011009",
+"user": "U10000107",
+"text": "Tidy the config loader\n• <http://github.com/acme/cms/pull/5457|cms>\n• <https://github.com/acme/connect/pull/6279|connect#6279>"
+},
+{
+"type": "message",
+"ts": "1788144817.402309",
+"user": "U10000105",
+"text": "Cache the settings lookup\n<https://github.com/Acme/Catalog/pull/6350>"
+},
+{
+"type": "message",
+"ts": "1788073084.838709",
+"user": "U10000105",
+"text": "[ABC-292] Cache the settings lookup\n• <https://github.com/acme/deploy/pull/8693>\n• <https://github.com/acme/connect/pull/795|github.com/acme/connect/pull/795>"
+},
+{
+"type": "message",
+"ts": "1788038917.068609",
+"user": "U10000107",
+"text": "[ABC-632] Validate the upload size\n<https://github.com/acme/agora/pull/1519/files|files>"
+},
+{
+"type": "message",
+"ts": "1787985132.950209",
+"user": "U10000104",
+"text": "[ABC-986] Handle an empty response from the search API\n<https://github.com/acme/connect/pull/1899>"
+},
+{
+"type": "message",
+"ts": "1787900565.789709",
+"user": "U10000112",
+"text": "[ABC-108] Remove the unused feature flag\n<https://github.com/acme/bolt/pull/1407>",
+"thread_ts": "1787900565.789709"
+},
+{
+"type": "message",
+"ts": "1787868997.807109",
+"user": "U10000101",
+"text": "[ABC-536] Validate the upload size\n```https://github.com/acme/bolt/pull/4768```"
+},
+{
+"type": "message",
+"ts": "1787862565.495809",
+"user": "U10000112",
+"text": "Cache the settings lookup\n<https://github.com/acme/cms/pull/2745|cms#2745>"
+},
+{
+"type": "message",
+"ts": "1787853691.406409",
+"user": "U10000110",
+"text": "Bump the logging library\n```https://github.com/acme/slate/pull/6929```\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1787817831.071509",
+"user": "U10000106",
+"text": "Rename the status column\n• <https://github.com/acme/echo/pull/3870|github.com/acme/echo/pull/3870>\n• <https://github.com/acme/deploy/pull/5484/files|files>\n• <https://github.com/Acme/Connect/pull/7951>"
+},
+{
+"type": "message",
+"ts": "1787809818.617409",
+"user": "U10000108",
+"text": "Show a spinner while saving\n<https://github.com/acme/agora/pull/54/files|files>\n<https://github.com/acme/handbook/blob/main/arch/pairing.md>"
+},
+{
+"type": "message",
+"ts": "1787790675.636009",
+"user": "U10000106",
+"text": "Tidy the config loader\n• <https://github.com/acme/slate/pull/2403/>\n• <https://github.com/acme/catalog/pull/1746|github.com/acme/catalog/pull/1746>\n• <https://github.com/acme/galaxy/pull/2579>"
+},
+{
+"type": "message",
+"ts": "1787765449.455709",
+"user": "U10000107",
+"text": "[ABC-462] Validate the upload size\n• <https://github.com/acme/slate/pull/5304/changes|slate>\n• <https://github.com/Acme/Bolt/pull/3248>\n• ```https://github.com/acme/cms/pull/7633```"
+},
+{
+"type": "message",
+"ts": "1787748048.435909",
+"user": "U10000102",
+"text": "[ABC-778] Cache the settings lookup\n• <https://github.com/acme/slate/pull/23|slate#23>\n• <https://github.com/acme/bolt/pull/642|bolt#642>\n• <https://github.com/Acme/Mesh/pull/414>"
+},
+{
+"type": "message",
+"ts": "1787734362.755109",
+"user": "U10000101",
+"text": "Speed up the nightly report\n```https://github.com/acme/galaxy/pull/7513```"
+},
+{
+"type": "message",
+"ts": "1787734186.933009",
+"user": "U10000106",
+"text": "[ABC-260] Show a spinner while saving\n• <http://github.com/acme/pubsite/pull/324|pubsite>\n• <https://github.com/acme/slate/pull/868>\n• <https://github.com/acme/mesh/pull/4925|github.com/acme/mesh/pull/4925>"
+},
+{
+"type": "message",
+"ts": "1787714398.468909",
+"user": "U10000110",
+"text": "Fix pagination on the list view\n• <https://github.com/acme/connect/pull/4234>\n• <http://github.com/acme/galaxy/pull/5619|galaxy>\n• <https://github.com/Acme/Deploy/pull/3287>\n• <https://github.com/acme/cms/pull/1120/files|files>",
+"thread_ts": "1787714398.468909"
+},
+{
+"type": "message",
+"ts": "1787691192.705909",
+"user": "U10000109",
+"text": "[ABC-384] Bump the logging library\n<https://github.com/acme/agora/pull/5239|agora#5239>"
+},
+{
+"type": "message",
+"ts": "1787677170.459309",
+"user": "U10000108",
+"text": "[ABC-118] Tidy the config loader\n<https://github.com/acme/echo/pull/7421/changes#top>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1787616213.130309",
+"user": "U10000109",
+"text": "[ABC-413] Remove the unused feature flag"
+},
+{
+"type": "message",
+"ts": "1787567108.260309",
+"user": "U10000103",
+"text": "Fix pagination on the list view\n<https://github.com/acme/deploy/pull/5271/changes|deploy>"
+},
+{
+"type": "message",
+"ts": "1787563534.733909",
+"user": "U10000105",
+"text": "Add retry to the export job\n<https://github.com/Acme/Deploy/pull/2280>\nagain <https://github.com/acme/deploy/pull/2280|#2280>"
+},
+{
+"type": "message",
+"ts": "1787492720.656009",
+"user": "U10000104",
+"text": "Validate the upload size\n• <https://github.com/acme/deploy/pull/204|deploy#204>\n• <https://github.com/acme/slate/pull/5790/files|files>"
+},
+{
+"type": "message",
+"ts": "1787481335.030309",
+"user": "U10000107",
+"text": "[ABC-820] Bump the logging library\n<https://github.com/acme/slate/pull/3770|slate#3770>"
+},
+{
+"type": "message",
+"ts": "1787466173.916909",
+"user": "U10000104",
+"text": "[ABC-900] Add retry to the export job\n• <https://github.com/acme/agora/pull/66/files|files>\n• <https://github.com/acme/echo/pull/7158/changes#top>\n• <https://github.com/acme/mesh/pull/6402|mesh#6402>"
+},
+{
+"type": "message",
+"ts": "1787403791.676509",
+"user": "U10000106",
+"text": "[ABC-388] Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/1863|github.com/acme/galaxy/pull/1863>\n• <https://github.com/acme/bolt/pull/3426|github.com/acme/bolt/pull/3426>\n• <https://github.com/acme/connect/pull/7429/changes|connect>\n• <https://github.com/acme/mesh/pull/545|github.com/acme/mesh/pull/545>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1787379030.078809",
+"user": "U10000109",
+"text": "[ABC-638] Remove the unused feature flag\n<https://github.com/Acme/Pubsite/pull/5913>"
+},
+{
+"type": "message",
+"ts": "1787370828.206609",
+"user": "U10000111",
+"text": "[ABC-279] Fix pagination on the list view\n• <https://github.com/acme/catalog/pull/8503/changes#top>\n• <https://github.com/acme/pubsite/pull/3597/changes#top>\n• <https://github.com/acme/pubsite/pull/395/files|files>\n• <https://github.com/acme/mesh/pull/5158/changes#top>"
+},
+{
+"type": "message",
+"ts": "1787366069.187409",
+"user": "U10000108",
+"text": "[ABC-560] Bump the logging library\n<https://github.com/acme/slate/pull/2341|slate#2341>",
+"thread_ts": "1787366069.187409"
+},
+{
+"type": "message",
+"ts": "1787349761.206509",
+"user": "U10000105",
+"text": "Cache the settings lookup\n<https://github.com/acme/bolt/pull/6455/changes#top>"
+},
+{
+"type": "message",
+"ts": "1787304386.257809",
+"user": "U10000107",
+"text": "[ABC-771] Handle an empty response from the search API\n<https://github.com/acme/agora/pull/2828/>"
+},
+{
+"type": "message",
+"ts": "1787298007.661009",
+"user": "U10000112",
+"text": "Add retry to the export job\n• ```https://github.com/acme/echo/pull/1184```\n• <https://github.com/Acme/Slate/pull/6658>\n• <https://github.com/acme/echo/pull/1663/>\n• <http://github.com/acme/galaxy/pull/84|galaxy>"
+},
+{
+"type": "message",
+"ts": "1787242135.676209",
+"user": "U10000112",
+"text": "Tidy the config loader\n<http://github.com/acme/echo/pull/5692|echo>"
+},
+{
+"type": "message",
+"ts": "1787231030.507709",
+"user": "U10000107",
+"text": "[ABC-598] Rename the status column\n• <https://github.com/acme/mesh/pull/191/changes|mesh>\n• <https://github.com/acme/deploy/pull/5134>\n• <https://github.com/acme/pubsite/pull/3941|pubsite#3941>\n• <https://github.com/acme/connect/pull/7318>"
+},
+{
+"type": "message",
+"ts": "1787214293.691109",
+"user": "U10000101",
+"text": "Fix pagination on the list view\n<https://github.com/acme/pubsite/pull/8645|github.com/acme/pubsite/pull/8645>"
+},
+{
+"type": "message",
+"ts": "1787147360.155409",
+"user": "U10000111",
+"text": "[ABC-884] Cache the settings lookup\n• <https://github.com/acme/agora/pull/1699/changes#top>\n• <https://github.com/acme/deploy/pull/6607/files|files>"
+},
+{
+"type": "message",
+"ts": "1787124000.066009",
+"user": "U10000106",
+"text": "[ABC-129] Cache the settings lookup\n<https://github.com/acme/catalog/pull/8295/changes#top>"
+},
+{
+"type": "message",
+"ts": "1787089802.100409",
+"user": "U10000103",
+"text": "[No ticket] Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/3269/changes|galaxy>\n• <http://github.com/acme/galaxy/pull/7431|galaxy>"
+},
+{
+"type": "message",
+"ts": "1787084038.391509",
+"user": "U10000105",
+"text": "Speed up the nightly report\n• <https://github.com/acme/echo/pull/4719>\n• <https://github.com/acme/bolt/pull/7972>\n• <https://github.com/acme/cms/pull/8007>\n• <https://github.com/Acme/Connect/pull/4965>"
+},
+{
+"type": "message",
+"ts": "1787038547.592609",
+"user": "U10000110",
+"text": "[ABC-435] Remove the unused feature flag\n<https://github.com/acme/deploy/pull/5443>",
+"thread_ts": "1787038547.592609"
+},
+{
+"type": "message",
+"ts": "1786989811.951309",
+"user": "U10000111",
+"text": "[ABC-628] Add retry to the export job\n<https://github.com/acme/slate/pull/6352/changes#top>"
+},
+{
+"type": "message",
+"ts": "1786946738.975809",
+"user": "U10000101",
+"text": "[No ticket] Bump the logging library\n<https://github.com/acme/bolt/pull/6339|bolt#6339>"
+},
+{
+"type": "message",
+"ts": "1786871109.482609",
+"user": "U10000111",
+"text": "[ABC-722] Validate the upload size\n<https://github.com/acme/agora/pull/2724/changes|agora>"
+},
+{
+"type": "message",
+"ts": "1786870854.333009",
+"user": "U10000105",
+"text": "Tidy the config loader\n<https://github.com/acme/galaxy/pull/472|github.com/acme/galaxy/pull/472>"
+},
+{
+"type": "message",
+"ts": "1786862030.160809",
+"user": "U10000111",
+"text": "Cache the settings lookup\n• <https://github.com/Acme/Agora/pull/6078>\n• <https://github.com/acme/catalog/pull/4529>\n• <https://github.com/acme/slate/pull/839|github.com/acme/slate/pull/839>"
+},
+{
+"type": "message",
+"ts": "1786810572.187609",
+"user": "U10000112",
+"text": "[ABC-786] Speed up the nightly report\n• <https://github.com/Acme/Pubsite/pull/674>\n• <https://github.com/acme/mesh/pull/7347|github.com/acme/mesh/pull/7347>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1786798926.647409",
+"user": "U10000109",
+"text": "Speed up the nightly report\n<https://github.com/acme/mesh/pull/8309/changes|mesh>"
+},
+{
+"type": "message",
+"ts": "1786781385.025809",
+"user": "U10000105",
+"text": "[ABC-485] Rename the status column\n• <https://github.com/acme/galaxy/pull/2160|github.com/acme/galaxy/pull/2160>\n• <https://github.com/acme/echo/pull/6808/changes#top>"
+},
+{
+"type": "message",
+"ts": "1786777010.102309",
+"user": "U10000110",
+"text": "[ABC-397] Speed up the nightly report\n• <https://github.com/acme/bolt/pull/478/files|files>\n• <http://github.com/acme/agora/pull/3823|agora>\nagain <https://github.com/acme/bolt/pull/478|#478>"
+},
+{
+"type": "message",
+"ts": "1786747262.117909",
+"user": "U10000105",
+"text": "[ABC-479] Rename the status column\n• <https://github.com/acme/bolt/pull/7290|bolt#7290>\n• <https://github.com/Acme/Slate/pull/5176>"
+},
+{
+"type": "message",
+"ts": "1786738864.891809",
+"user": "U10000109",
+"text": "[ABC-529] Validate the upload size\n```https://github.com/acme/agora/pull/7699```",
+"thread_ts": "1786738864.891809"
+},
+{
+"type": "message",
+"ts": "1786720041.582709",
+"user": "U10000104",
+"text": "[ABC-324] Tidy the config loader\n• <https://github.com/acme/mesh/pull/6462|github.com/acme/mesh/pull/6462>\n• <https://github.com/acme/mesh/pull/3909/>\n• <https://github.com/acme/bolt/pull/4269>"
+},
+{
+"type": "message",
+"ts": "1786714283.455709",
+"user": "U10000108",
+"text": "Rename the status column\n<https://github.com/acme/deploy/pull/8597|deploy#8597>"
+},
+{
+"type": "message",
+"ts": "1786706911.998309",
+"user": "U10000106",
+"text": "[ABC-225] Bump the logging library\n```https://github.com/acme/mesh/pull/6157```"
+},
+{
+"type": "message",
+"ts": "1786688967.201109",
+"user": "U10000106",
+"text": "Cache the settings lookup\n<https://github.com/acme/slate/pull/1108>"
+},
+{
+"type": "message",
+"ts": "1786643492.583009",
+"user": "U10000111",
+"text": "Add retry to the export job\n• <https://github.com/acme/bolt/pull/7924|github.com/acme/bolt/pull/7924>\n• <https://github.com/acme/deploy/pull/6622>"
+},
+{
+"type": "message",
+"ts": "1786630934.550109",
+"user": "U10000107",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/echo/pull/6977/changes#top>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1786619399.782409",
+"user": "U10000107",
+"text": "[ABC-449] Show a spinner while saving\n• <https://github.com/Acme/Galaxy/pull/2448>\n• <https://github.com/acme/slate/pull/2450/files|files>"
+},
+{
+"type": "message",
+"ts": "1786604238.034609",
+"user": "U10000104",
+"text": "Remove the unused feature flag\n<http://github.com/acme/agora/pull/6865|agora>"
+},
+{
+"type": "message",
+"ts": "1786595076.876709",
+"user": "U10000108",
+"text": "[ABC-460] Add a health check endpoint\n• <https://github.com/acme/echo/pull/3747>\n• <http://github.com/acme/cms/pull/5096|cms>"
+},
+{
+"type": "message",
+"ts": "1786510325.318009",
+"user": "U10000107",
+"text": "Show a spinner while saving\n```https://github.com/acme/pubsite/pull/3773```"
+},
+{
+"type": "message",
+"ts": "1786498271.594709",
+"user": "U10000107",
+"text": "Show a spinner while saving\n<https://github.com/acme/slate/pull/1597>",
+"thread_ts": "1786498271.594709"
+},
+{
+"type": "message",
+"ts": "1786401177.057809",
+"user": "U10000107",
+"text": "[ABC-446] Fix pagination on the list view\n• <https://github.com/acme/pubsite/pull/6639/changes|pubsite>\n• <https://github.com/acme/connect/pull/6719|connect#6719>\n• ```https://github.com/acme/agora/pull/7947```"
+},
+{
+"type": "message",
+"ts": "1786399855.235609",
+"user": "U10000101",
+"text": "[ABC-342] Bump the logging library\n<https://github.com/acme/galaxy/pull/7345|github.com/acme/galaxy/pull/7345>"
+},
+{
+"type": "message",
+"ts": "1786347656.187809",
+"user": "U10000108",
+"text": "[ABC-139] Speed up the nightly report\n• <https://github.com/acme/pubsite/pull/7178/files|files>\n• <https://github.com/acme/bolt/pull/3955|github.com/acme/bolt/pull/3955>\n• <https://github.com/acme/deploy/pull/2453|github.com/acme/deploy/pull/2453>"
+},
+{
+"type": "message",
+"ts": "1786311837.837909",
+"user": "U10000106",
+"text": "[ABC-961] Add retry to the export job\n<http://github.com/acme/galaxy/pull/8667|galaxy>"
+},
+{
+"type": "message",
+"ts": "1786302668.989509",
+"user": "U10000104",
+"text": "[ABC-267] Handle an empty response from the search API\n• ```https://github.com/acme/galaxy/pull/853```\n• <https://github.com/acme/galaxy/pull/6824|galaxy#6824>"
+},
+{
+"type": "message",
+"ts": "1786297461.137809",
+"user": "U10000111",
+"text": "[ABC-442] Show a spinner while saving\n• ```https://github.com/acme/agora/pull/2828```\n• <https://github.com/acme/pubsite/pull/3645/changes#top>"
+},
+{
+"type": "message",
+"ts": "1786279853.818109",
+"user": "U10000110",
+"text": "[ABC-133] Validate the upload size\n• <https://github.com/acme/catalog/pull/322|catalog#322>\n• <https://github.com/acme/echo/pull/1334/changes#top>"
+},
+{
+"type": "message",
+"ts": "1786227959.738209",
+"user": "U10000111",
+"text": "[ABC-477] Speed up the nightly report\n<https://github.com/acme/bolt/pull/2428/changes#top>"
+},
+{
+"type": "message",
+"ts": "1786219893.071809",
+"user": "U10000106",
+"text": "[ABC-311] Fix pagination on the list view\n<https://github.com/acme/bolt/pull/5114|bolt#5114>"
+},
+{
+"type": "message",
+"ts": "1786208093.699809",
+"user": "U10000105",
+"text": "[ABC-891] Rename the status column\n• <https://github.com/acme/agora/pull/5875/files|files>\n• <https://github.com/acme/galaxy/pull/5205>\n• <https://github.com/acme/cms/pull/4067/files|files>\n• <https://github.com/acme/bolt/pull/7951|bolt#7951>"
+},
+{
+"type": "message",
+"ts": "1786166654.181709",
+"user": "U10000103",
+"text": "[ABC-830] Handle an empty response from the search API\n<https://github.com/acme/catalog/pull/6481|github.com/acme/catalog/pull/6481>",
+"thread_ts": "1786166654.181709"
+},
+{
+"type": "message",
+"ts": "1786093006.470209",
+"user": "U10000104",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/echo/pull/6595>"
+},
+{
+"type": "message",
+"ts": "1786084529.831109",
+"user": "U10000106",
+"text": "[ABC-630] Tidy the config loader\n<https://github.com/acme/pubsite/pull/3648>"
+},
+{
+"type": "message",
+"ts": "1786041607.654509",
+"user": "U10000106",
+"text": "Handle an empty response from the search API\n<http://github.com/acme/cms/pull/4788|cms>"
+},
+{
+"type": "message",
+"ts": "1786030293.939209",
+"user": "U10000105",
+"text": "[ABC-729] Speed up the nightly report\n```https://github.com/acme/deploy/pull/731```"
+},
+{
+"type": "message",
+"ts": "1786009588.680909",
+"user": "U10000102",
+"text": "Fix pagination on the list view\n<https://github.com/acme/catalog/pull/1829/>"
+},
+{
+"type": "message",
+"ts": "1785960787.053309",
+"user": "U10000109",
+"text": "[ABC-272] Cache the settings lookup\n• <https://github.com/acme/mesh/pull/8076>\n• <https://github.com/acme/mesh/pull/5873>\n• <http://github.com/acme/slate/pull/5712|slate>\n• <https://github.com/acme/agora/pull/8850|github.com/acme/agora/pull/8850>"
+},
+{
+"type": "message",
+"ts": "1785864000.628909",
+"user": "U10000107",
+"text": "Tidy the config loader\n• <https://github.com/acme/catalog/pull/6051>\n• <https://github.com/acme/pubsite/pull/4154/>"
+},
+{
+"type": "message",
+"ts": "1785803396.588309",
+"user": "U10000111",
+"text": "[ABC-320] Show a spinner while saving\n<https://github.com/acme/mesh/pull/719|mesh#719>"
+},
+{
+"type": "message",
+"ts": "1785765676.114609",
+"user": "U10000111",
+"text": "[ABC-498] Validate the upload size\n• <http://github.com/acme/deploy/pull/1689|deploy>\n• <https://github.com/acme/connect/pull/1153|github.com/acme/connect/pull/1153>\n• ```https://github.com/acme/pubsite/pull/7459```\n• <https://github.com/acme/deploy/pull/7102>"
+},
+{
+"type": "message",
+"ts": "1785706838.074909",
+"user": "U10000106",
+"text": "[ABC-500] Remove the unused feature flag\n<https://github.com/acme/bolt/pull/5549/files|files>"
+},
+{
+"type": "message",
+"ts": "1785702316.977809",
+"user": "U10000105",
+"text": "[ABC-101] Handle an empty response from the search API\n<https://github.com/acme/echo/pull/5065/changes#top>",
+"thread_ts": "1785702316.977809"
+},
+{
+"type": "message",
+"ts": "1785702020.529409",
+"user": "U10000103",
+"text": "[ABC-888] Validate the upload size\n• <https://github.com/acme/agora/pull/3686/>\n• <https://github.com/acme/mesh/pull/771/changes|mesh>"
+},
+{
+"type": "message",
+"ts": "1785681666.474009",
+"user": "U10000105",
+"text": "<https://github.com/acme/catalog/pull/5101>"
+},
+{
+"type": "message",
+"ts": "1785681663.474009",
+"user": "U10000104",
+"text": "[ABC-573] Show a spinner while saving\n<https://github.com/acme/catalog/pull/7933|github.com/acme/catalog/pull/7933>"
+},
+{
+"type": "message",
+"ts": "1785678003.537509",
+"user": "U10000104",
+"text": "[ABC-331] Show a spinner while saving\n<https://github.com/acme/deploy/pull/3009/changes#top>"
+},
+{
+"type": "message",
+"ts": "1785667794.916209",
+"user": "U10000102",
+"text": "[ABC-584] Tidy the config loader\n• <https://github.com/acme/agora/pull/4826/changes|agora>\n• <https://github.com/acme/connect/pull/7078>\n• <https://github.com/acme/bolt/pull/618/files|files>"
+},
+{
+"type": "message",
+"ts": "1785648751.386209",
+"user": "U10000112",
+"text": "Rename the status column\n<http://github.com/acme/deploy/pull/7871|deploy>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1785647041.309909",
+"user": "U10000105",
+"text": "Remove the unused feature flag\n<https://github.com/acme/galaxy/pull/6951/changes|galaxy>\n<https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1785629943.868809",
+"user": "U10000110",
+"text": "[ABC-221] Validate the upload size\n```https://github.com/acme/bolt/pull/5232```\nagain <https://github.com/acme/bolt/pull/5232|#5232>"
+},
+{
+"type": "message",
+"ts": "1785626830.509709",
+"user": "U10000106",
+"text": "[ABC-572] Bump the logging library\n<https://github.com/acme/connect/pull/1503>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1785606356.442709",
+"user": "U10000105",
+"text": "[ABC-167] Remove the unused feature flag"
+},
+{
+"type": "message",
+"ts": "1785606126.108909",
+"user": "U10000107",
+"text": "[ABC-754] Rename the status column\n<https://github.com/acme/bolt/pull/2356>"
+},
+{
+"type": "message",
+"ts": "1785560226.974909",
+"user": "U10000103",
+"text": "[ABC-500] Rename the status column\n<https://github.com/acme/mesh/pull/757/files|files>\n<!subteam^S1000001>",
+"thread_ts": "1785560226.974909"
+},
+{
+"type": "message",
+"ts": "1785447439.356509",
+"user": "U10000107",
+"text": "[ABC-313] Validate the upload size\n<https://github.com/acme/connect/pull/8314/changes|connect>"
+},
+{
+"type": "message",
+"ts": "1785386164.787409",
+"user": "U10000112",
+"text": "[ABC-713] Bump the logging library\n```https://github.com/acme/catalog/pull/4365```"
+},
+{
+"type": "message",
+"ts": "1785370742.018009",
+"user": "U10000111",
+"text": "Rename the status column\n<https://github.com/acme/slate/pull/4345|github.com/acme/slate/pull/4345>"
+},
+{
+"type": "message",
+"ts": "1785325494.282509",
+"user": "U10000101",
+"text": "[ABC-425] Cache the settings lookup\n• <https://github.com/Acme/Cms/pull/3625>\n• <https://github.com/Acme/Slate/pull/5476>"
+},
+{
+"type": "message",
+"ts": "1785270151.724709",
+"user": "U10000105",
+"text": "[ABC-752] Speed up the nightly report\n• <https://github.com/acme/echo/pull/8232/files|files>\n• <https://github.com/Acme/Mesh/pull/7922>\n• <https://github.com/acme/agora/pull/1079>"
+},
+{
+"type": "message",
+"ts": "1785168119.926309",
+"user": "U10000110",
+"text": "Tidy the config loader\n<https://github.com/acme/mesh/pull/7697>"
+},
+{
+"type": "message",
+"ts": "1785164091.548209",
+"user": "U10000105",
+"text": "[ABC-672] Add retry to the export job\n<https://github.com/acme/cms/pull/738/changes#top>"
+},
+{
+"type": "message",
+"ts": "1785147785.591309",
+"user": "U10000101",
+"text": "[ABC-894] Cache the settings lookup\n<https://github.com/acme/deploy/pull/4773|deploy#4773>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1785136360.882709",
+"user": "U10000111",
+"text": "Validate the upload size\n• <https://github.com/Acme/Deploy/pull/2356>\n• <https://github.com/acme/bolt/pull/6215|bolt#6215>\n• <https://github.com/acme/connect/pull/114/changes|connect>\n• <https://github.com/acme/galaxy/pull/5844>"
+},
+{
+"type": "message",
+"ts": "1785096611.788309",
+"user": "U10000102",
+"text": "[ABC-312] Speed up the nightly report\n• <https://github.com/acme/galaxy/pull/2140/>\n• <https://github.com/Acme/Echo/pull/1808>\n• <https://github.com/Acme/Echo/pull/7777>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1784945408.476509",
+"user": "U10000112",
+"text": "Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/6786|galaxy#6786>\n• <https://github.com/acme/connect/pull/4700/changes#top>\n<!subteam^S1000001>",
+"thread_ts": "1784945408.476509"
+},
+{
+"type": "message",
+"ts": "1784912056.465009",
+"user": "U10000107",
+"text": "[ABC-583] Cache the settings lookup\n• <https://github.com/acme/galaxy/pull/3548|github.com/acme/galaxy/pull/3548>\n• <https://github.com/acme/connect/pull/7166>\n• <https://github.com/Acme/Bolt/pull/7797>"
+},
+{
+"type": "message",
+"ts": "1784894681.907409",
+"user": "U10000109",
+"text": "[ABC-720] Rename the status column\n```https://github.com/acme/bolt/pull/7259```"
+},
+{
+"type": "message",
+"ts": "1784850009.905309",
+"user": "U10000104",
+"text": "[ABC-106] Tidy the config loader\n• <https://github.com/acme/galaxy/pull/4607/>\n• <https://github.com/acme/catalog/pull/3853>\n• <https://github.com/acme/pubsite/pull/5120|pubsite#5120>\n• <http://github.com/acme/bolt/pull/163|bolt>"
+},
+{
+"type": "message",
+"ts": "1784824804.890409",
+"user": "U10000105",
+"text": "[No ticket] Add a health check endpoint\n<https://github.com/acme/bolt/pull/6608/changes#top>"
+},
+{
+"type": "message",
+"ts": "1784767214.721409",
+"user": "U10000105",
+"text": "[ABC-987] Remove the unused feature flag\n<https://github.com/Acme/Bolt/pull/6794>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1784760194.982009",
+"user": "U10000102",
+"text": "[ABC-407] Speed up the nightly report\n<https://github.com/acme/agora/pull/3312>"
+},
+{
+"type": "message",
+"ts": "1784741630.023109",
+"user": "U10000105",
+"text": "[ABC-843] Handle an empty response from the search API\n<https://github.com/Acme/Connect/pull/1775>"
+},
+{
+"type": "message",
+"ts": "1784694872.343309",
+"user": "U10000101",
+"text": "[ABC-245] Validate the upload size\n<https://github.com/acme/connect/pull/7623/>"
+},
+{
+"type": "message",
+"ts": "1784672841.852309",
+"user": "U10000105",
+"text": "Speed up the nightly report\n• ```https://github.com/acme/pubsite/pull/3398```\n• <https://github.com/acme/deploy/pull/8469>\n• <https://github.com/Acme/Slate/pull/5814>\n• <https://github.com/acme/pubsite/pull/6672|github.com/acme/pubsite/pull/6672>"
+},
+{
+"type": "message",
+"ts": "1784618900.851509",
+"user": "U10000111",
+"text": "Add a health check endpoint\n<https://github.com/acme/cms/pull/1974/>"
+},
+{
+"type": "message",
+"ts": "1784617410.463809",
+"user": "U10000111",
+"text": "Add retry to the export job\n<https://github.com/acme/slate/pull/3690>",
+"thread_ts": "1784617410.463809"
+},
+{
+"type": "message",
+"ts": "1784610408.442809",
+"user": "U10000110",
+"text": "[No ticket] Tidy the config loader\n<https://github.com/acme/connect/pull/2335/>"
+},
+{
+"type": "message",
+"ts": "1784575478.027509",
+"user": "U10000101",
+"text": "[ABC-631] Cache the settings lookup\n<https://github.com/acme/echo/pull/5103/changes#top>"
+},
+{
+"type": "message",
+"ts": "1784542057.039209",
+"user": "U10000104",
+"text": "[ABC-290] Show a spinner while saving\n<https://github.com/acme/slate/pull/7575/changes#top>\nagain <https://github.com/acme/slate/pull/7575|#7575>"
+},
+{
+"type": "message",
+"ts": "1784540186.298709",
+"user": "U10000102",
+"text": "[ABC-762] Add retry to the export job\n<https://github.com/acme/mesh/pull/3622|mesh#3622>"
+},
+{
+"type": "message",
+"ts": "1784495135.679709",
+"user": "U10000107",
+"text": "[ABC-379] Validate the upload size\n<https://github.com/acme/slate/pull/2491|slate#2491>"
+},
+{
+"type": "message",
+"ts": "1784457333.367109",
+"user": "U10000112",
+"text": "[ABC-732] Remove the unused feature flag\n<http://github.com/acme/galaxy/pull/6951|galaxy>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1784350918.181509",
+"user": "U10000105",
+"text": "[ABC-410] Bump the logging library\n<https://github.com/acme/pubsite/pull/8274/changes|pubsite>"
+},
+{
+"type": "message",
+"ts": "1784331582.893109",
+"user": "U10000110",
+"text": "[ABC-757] Add a health check endpoint\n<https://github.com/acme/catalog/pull/818>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1784294349.819409",
+"user": "U10000108",
+"text": "Validate the upload size\n<https://github.com/acme/connect/pull/5677/changes|connect>"
+},
+{
+"type": "message",
+"ts": "1784276838.832309",
+"user": "U10000105",
+"text": "[ABC-407] Cache the settings lookup\n• <https://github.com/acme/catalog/pull/7638/changes|catalog>\n• <https://github.com/Acme/Connect/pull/2109>"
+},
+{
+"type": "message",
+"ts": "1784275061.691609",
+"user": "U10000104",
+"text": "Tidy the config loader\n<https://github.com/acme/agora/pull/8513/changes#top>\nagain <https://github.com/acme/agora/pull/8513|#8513>",
+"thread_ts": "1784275061.691609"
+},
+{
+"type": "message",
+"ts": "1784253565.839709",
+"user": "U10000112",
+"text": "[ABC-791] Bump the logging library\n• <https://github.com/Acme/Cms/pull/511>\n• <https://github.com/acme/slate/pull/5118/changes#top>\n<https://github.com/acme/handbook/blob/main/arch/pairing.md>"
+},
+{
+"type": "message",
+"ts": "1784206182.675809",
+"user": "U10000101",
+"text": "[ABC-519] Fix pagination on the list view\n<https://github.com/acme/deploy/pull/7683/>\nagain <https://github.com/acme/deploy/pull/7683|#7683>"
+},
+{
+"type": "message",
+"ts": "1784201695.732109",
+"user": "U10000107",
+"text": "[ABC-929] Remove the unused feature flag\n• <https://github.com/acme/slate/pull/2231|github.com/acme/slate/pull/2231>\n• <https://github.com/acme/mesh/pull/4220/changes#top>\n• <https://github.com/acme/echo/pull/8236|echo#8236>\n• ```https://github.com/acme/echo/pull/5795```"
+},
+{
+"type": "message",
+"ts": "1784135614.367809",
+"user": "U10000104",
+"text": "[ABC-919] Rename the status column\n<https://github.com/acme/cms/pull/4962>"
+},
+{
+"type": "message",
+"ts": "1784117810.285909",
+"user": "U10000105",
+"text": "[ABC-172] Cache the settings lookup\n• <https://github.com/acme/catalog/pull/1673>\n• <https://github.com/Acme/Connect/pull/6508>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1784090219.783709",
+"user": "U10000102",
+"text": "[ABC-488] Validate the upload size\n<https://github.com/acme/echo/pull/8615|echo#8615>"
+},
+{
+"type": "message",
+"ts": "1784030345.258109",
+"user": "U10000109",
+"text": "[ABC-451] Speed up the nightly report\n<https://github.com/acme/bolt/pull/3188|bolt#3188>\n<https://git.example.com/github/catalog/pulls/5>"
+},
+{
+"type": "message",
+"ts": "1784018860.008109",
+"user": "U10000108",
+"text": "[ABC-645] Remove the unused feature flag\n• <https://github.com/acme/mesh/pull/838>\n• <https://github.com/acme/slate/pull/8783>"
+},
+{
+"type": "message",
+"ts": "1783987406.289609",
+"user": "U10000104",
+"text": "Bump the logging library\n• ```https://github.com/acme/agora/pull/7078```\n• <https://github.com/Acme/Deploy/pull/7304>"
+},
+{
+"type": "message",
+"ts": "1783981468.023809",
+"user": "U10000110",
+"text": "[No ticket] Rename the status column\n<https://github.com/acme/cms/pull/8176>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1783972617.582909",
+"user": "U10000103",
+"text": "Add a health check endpoint\n• <https://github.com/acme/catalog/pull/3903|catalog#3903>\n• <https://github.com/acme/agora/pull/2561|github.com/acme/agora/pull/2561>\n<!subteam^S1000001>",
+"thread_ts": "1783972617.582909"
+},
+{
+"type": "message",
+"ts": "1783931158.048209",
+"user": "U10000112",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/galaxy/pull/7311|github.com/acme/galaxy/pull/7311>"
+},
+{
+"type": "message",
+"ts": "1783907515.703909",
+"user": "U10000107",
+"text": "[ABC-197] Cache the settings lookup\n<https://github.com/acme/echo/pull/6733|echo#6733>"
+},
+{
+"type": "message",
+"ts": "1783906280.694609",
+"user": "U10000112",
+"text": "[ABC-317] Show a spinner while saving\n• <https://github.com/acme/pubsite/pull/3228|pubsite#3228>\n• <https://github.com/acme/catalog/pull/6602|github.com/acme/catalog/pull/6602>"
+},
+{
+"type": "message",
+"ts": "1783892650.390809",
+"user": "U10000105",
+"text": "[ABC-121] Cache the settings lookup\n• <https://github.com/Acme/Echo/pull/4086>\n• <https://github.com/acme/slate/pull/3444|github.com/acme/slate/pull/3444>\n• <https://github.com/acme/connect/pull/7635/changes#top>\n• <https://github.com/acme/connect/pull/1125>"
+},
+{
+"type": "message",
+"ts": "1783860507.375309",
+"user": "U10000112",
+"text": "[ABC-161] Validate the upload size\n<https://github.com/acme/pubsite/pull/3068|pubsite#3068>"
+},
+{
+"type": "message",
+"ts": "1783855336.320109",
+"user": "U10000107",
+"text": "[ABC-921] Bump the logging library\n<http://github.com/acme/mesh/pull/901|mesh>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783851949.675609",
+"user": "U10000105",
+"text": "[ABC-375] Tidy the config loader\n• ```https://github.com/acme/slate/pull/440```\n• <https://github.com/acme/agora/pull/846|agora#846>\n<https://github.com/acme/handbook/blob/main/arch/pairing.md>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783835517.456309",
+"user": "U10000105",
+"text": "Add a health check endpoint\n<https://github.com/acme/echo/pull/4170>"
+},
+{
+"type": "message",
+"ts": "1783828499.819109",
+"user": "U10000110",
+"text": "Rename the status column\n• <http://github.com/acme/agora/pull/2159|agora>\n• <https://github.com/Acme/Connect/pull/3570>\n• <https://github.com/acme/deploy/pull/4233>"
+},
+{
+"type": "message",
+"ts": "1783790028.585409",
+"user": "U10000106",
+"text": "[ABC-428] Fix pagination on the list view\n• <https://github.com/acme/slate/pull/7647>\n• <https://github.com/acme/pubsite/pull/1474/>\n• <https://github.com/acme/mesh/pull/6157>\n• <https://github.com/acme/echo/pull/421>"
+},
+{
+"type": "message",
+"ts": "1783735285.356909",
+"user": "U10000112",
+"text": "[ABC-616] Validate the upload size\n<https://github.com/acme/pubsite/pull/632>",
+"thread_ts": "1783735285.356909"
+},
+{
+"type": "message",
+"ts": "1783705212.390109",
+"user": "U10000108",
+"text": "Remove the unused feature flag\n<https://github.com/acme/connect/pull/6960|github.com/acme/connect/pull/6960>"
+},
+{
+"type": "message",
+"ts": "1783697453.605609",
+"user": "U10000104",
+"text": "[ABC-853] Handle an empty response from the search API\n<https://github.com/acme/echo/pull/6977>"
+},
+{
+"type": "message",
+"ts": "1783692163.589309",
+"user": "U10000111",
+"text": "[ABC-921] Add a health check endpoint\n• <http://github.com/acme/pubsite/pull/4617|pubsite>\n• <https://github.com/acme/slate/pull/2092/changes#top>\n• <https://github.com/acme/agora/pull/6172|github.com/acme/agora/pull/6172>"
+},
+{
+"type": "message",
+"ts": "1783684719.295309",
+"user": "U10000108",
+"text": "[ABC-429] Show a spinner while saving\n<https://github.com/acme/deploy/pull/4119/changes#top>"
+},
+{
+"type": "message",
+"ts": "1783599323.794409",
+"user": "U10000104",
+"text": "Rename the status column\n<https://github.com/acme/agora/pull/5995>"
+},
+{
+"type": "message",
+"ts": "1783593512.273509",
+"user": "U10000111",
+"text": "[ABC-583] Validate the upload size\n<https://github.com/acme/catalog/pull/6401|github.com/acme/catalog/pull/6401>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783584222.993709",
+"user": "U10000111",
+"text": "Speed up the nightly report\n<http://github.com/acme/echo/pull/5103|echo>"
+},
+{
+"type": "message",
+"ts": "1783570907.898609",
+"user": "U10000107",
+"text": "[ABC-362] Rename the status column\n<https://github.com/acme/pubsite/pull/1347|pubsite#1347>"
+},
+{
+"type": "message",
+"ts": "1783558538.003609",
+"user": "U10000102",
+"text": "[No ticket] Cache the settings lookup\n<https://github.com/acme/cms/pull/4336/changes|cms>"
+},
+{
+"type": "message",
+"ts": "1783535841.312909",
+"user": "U10000102",
+"text": "[ABC-310] Validate the upload size\n• <https://github.com/acme/catalog/pull/6093/files|files>\n• <http://github.com/acme/mesh/pull/7638|mesh>"
+},
+{
+"type": "message",
+"ts": "1783507847.746409",
+"user": "U10000105",
+"text": "Validate the upload size\n• ```https://github.com/acme/mesh/pull/3754```\n• <https://github.com/acme/agora/pull/5124>"
+},
+{
+"type": "message",
+"ts": "1783502823.572209",
+"user": "U10000105",
+"text": "[ABC-316] Speed up the nightly report\n• <https://github.com/acme/echo/pull/5921>\n• <https://github.com/acme/mesh/pull/2158/changes#top>"
+},
+{
+"type": "message",
+"ts": "1783499230.606109",
+"user": "U10000110",
+"text": "[No ticket] Cache the settings lookup\n<https://github.com/acme/agora/pull/1329/>"
+},
+{
+"type": "message",
+"ts": "1783482821.210209",
+"user": "U10000112",
+"text": "Fix pagination on the list view\n• <https://github.com/acme/slate/pull/2405/changes#top>\n• <https://github.com/acme/connect/pull/8707|github.com/acme/connect/pull/8707>\n• <https://github.com/acme/cms/pull/7561|github.com/acme/cms/pull/7561>"
+},
+{
+"type": "message",
+"ts": "1783449243.890309",
+"user": "U10000101",
+"text": "Fix pagination on the list view\n```https://github.com/acme/galaxy/pull/6293```"
+},
+{
+"type": "message",
+"ts": "1783444834.871109",
+"user": "U10000103",
+"text": "[ABC-687] Add retry to the export job\n<https://github.com/acme/pubsite/pull/8030>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783414843.745609",
+"user": "U10000101",
+"text": "[ABC-456] Remove the unused feature flag\n```https://github.com/acme/mesh/pull/6308```"
+},
+{
+"type": "message",
+"ts": "1783404095.103009",
+"user": "U10000111",
+"text": "[ABC-418] Tidy the config loader\n• <https://github.com/acme/bolt/pull/1721|bolt#1721>\n• ```https://github.com/acme/slate/pull/1626```"
+},
+{
+"type": "message",
+"ts": "1783395706.124009",
+"user": "U10000107",
+"text": "[ABC-664] Show a spinner while saving\n<http://github.com/acme/connect/pull/8627|connect>"
+},
+{
+"type": "message",
+"ts": "1783387323.177609",
+"user": "U10000107",
+"text": "[ABC-917] Add a health check endpoint\n<https://github.com/acme/cms/pull/5391|cms#5391>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783383183.628209",
+"user": "U10000101",
+"text": "[ABC-858] Cache the settings lookup\n• <https://github.com/acme/deploy/pull/6981>\n• <https://github.com/acme/bolt/pull/625|bolt#625>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783356176.033209",
+"user": "U10000110",
+"text": "Cache the settings lookup\n• <https://github.com/acme/slate/pull/544/changes|slate>\n• <https://github.com/acme/echo/pull/32|github.com/acme/echo/pull/32>\n• <https://github.com/Acme/Connect/pull/2086>\n• <https://github.com/Acme/Catalog/pull/125>"
+},
+{
+"type": "message",
+"ts": "1783329061.850509",
+"user": "U10000106",
+"text": "[ABC-632] Cache the settings lookup\n• <https://github.com/acme/catalog/pull/3708|github.com/acme/catalog/pull/3708>\n• <https://github.com/acme/mesh/pull/3129|mesh#3129>\n• <https://github.com/acme/connect/pull/8556|connect#8556>\n• <https://github.com/acme/echo/pull/4384/files|files>\n<https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1783319484.466209",
+"user": "U10000106",
+"text": "[ABC-726] Bump the logging library\n<https://github.com/acme/bolt/pull/4163|bolt#4163>"
+},
+{
+"type": "message",
+"ts": "1783304374.548109",
+"user": "U10000101",
+"text": "[ABC-269] Add retry to the export job\n• <https://github.com/acme/deploy/pull/1665/changes#top>\n• <https://github.com/acme/galaxy/pull/8017|galaxy#8017>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1783262651.859409",
+"user": "U10000111",
+"text": "[ABC-259] Remove the unused feature flag\n<https://github.com/acme/pubsite/pull/3942/changes#top>"
+},
+{
+"type": "message",
+"ts": "1783240827.817009",
+"user": "U10000102",
+"text": "[No ticket] Show a spinner while saving\n• ```https://github.com/acme/deploy/pull/4115```\n• <https://github.com/acme/catalog/pull/5764/>"
+},
+{
+"type": "message",
+"ts": "1783233482.485109",
+"user": "U10000111",
+"text": "Validate the upload size\n• ```https://github.com/acme/catalog/pull/7363```\n• <http://github.com/acme/cms/pull/5476|cms>"
+},
+{
+"type": "message",
+"ts": "1783221793.917709",
+"user": "U10000106",
+"text": "[ABC-524] Add a health check endpoint\n<https://github.com/acme/mesh/pull/6506|github.com/acme/mesh/pull/6506>"
+},
+{
+"type": "message",
+"ts": "1783154024.843009",
+"user": "U10000112",
+"text": "Remove the unused feature flag\n• <https://github.com/acme/agora/pull/7264/changes#top>\n• <https://github.com/acme/echo/pull/4270|echo#4270>\n• <https://github.com/acme/catalog/pull/489/changes|catalog>"
+},
+{
+"type": "message",
+"ts": "1783126452.392509",
+"user": "U10000110",
+"text": "[ABC-606] Rename the status column\n```https://github.com/acme/deploy/pull/2598```"
+},
+{
+"type": "message",
+"ts": "1783109288.406909",
+"user": "U10000102",
+"text": "Validate the upload size\n<https://github.com/acme/connect/pull/5752>"
+},
+{
+"type": "message",
+"ts": "1783091600.012009",
+"user": "U10000104",
+"text": "Cache the settings lookup\n```https://github.com/acme/connect/pull/6420```"
+},
+{
+"type": "message",
+"ts": "1783090405.543409",
+"user": "U10000104",
+"text": "Bump the logging library\n<https://github.com/acme/galaxy/pull/4511|galaxy#4511>"
+},
+{
+"type": "message",
+"ts": "1783086837.793209",
+"user": "U10000112",
+"text": "[ABC-892] Bump the logging library\n• <https://github.com/acme/cms/pull/4754|cms#4754>\n• <http://github.com/acme/slate/pull/4186|slate>"
+},
+{
+"type": "message",
+"ts": "1783080868.076209",
+"user": "U10000111",
+"text": "[ABC-396] Remove the unused feature flag\n```https://github.com/acme/galaxy/pull/7311```"
+},
+{
+"type": "message",
+"ts": "1783043683.637509",
+"user": "U10000106",
+"text": "Add retry to the export job\n<https://github.com/acme/slate/pull/6973|github.com/acme/slate/pull/6973>\nagain <https://github.com/acme/slate/pull/6973|#6973>"
+},
+{
+"type": "message",
+"ts": "1783040468.417209",
+"user": "U10000103",
+"text": "[ABC-717] Show a spinner while saving\n• <https://github.com/acme/cms/pull/2999/files|files>\n• <https://github.com/acme/agora/pull/2533|agora#2533>"
+},
+{
+"type": "message",
+"ts": "1783028159.207809",
+"user": "U10000104",
+"text": "Bump the logging library\n• <http://github.com/acme/mesh/pull/2988|mesh>\n• <https://github.com/acme/galaxy/pull/4356/changes#top>\n• <https://github.com/acme/bolt/pull/8637|bolt#8637>\n• <https://github.com/acme/connect/pull/2214|github.com/acme/connect/pull/2214>"
+},
+{
+"type": "message",
+"ts": "1783003073.796409",
+"user": "U10000112",
+"text": "[ABC-862] Add retry to the export job\n<https://github.com/acme/slate/pull/5395/>"
+},
+{
+"type": "message",
+"ts": "1782991512.916109",
+"user": "U10000112",
+"text": "[No ticket] Add retry to the export job\n• <https://github.com/acme/connect/pull/8192|connect#8192>\n• <https://github.com/acme/connect/pull/780|github.com/acme/connect/pull/780>\n• <https://github.com/acme/agora/pull/1826>"
+},
+{
+"type": "message",
+"ts": "1782940330.927409",
+"user": "U10000103",
+"text": "[ABC-490] Add a health check endpoint\n• <https://github.com/acme/galaxy/pull/6444|galaxy#6444>\n• <https://github.com/acme/bolt/pull/6866|bolt#6866>\n• <https://github.com/acme/connect/pull/7739>"
+},
+{
+"type": "message",
+"ts": "1782889446.823109",
+"user": "U10000106",
+"text": "[ABC-422] Validate the upload size\n<https://github.com/acme/slate/pull/2566>"
+},
+{
+"type": "message",
+"ts": "1782886430.786209",
+"user": "U10000110",
+"text": "[ABC-108] Validate the upload size\n<https://github.com/acme/pubsite/pull/8891>"
+},
+{
+"type": "message",
+"ts": "1782826749.445509",
+"user": "U10000106",
+"text": "Validate the upload size\n• <https://github.com/acme/slate/pull/7917/changes#top>\n• <https://github.com/acme/agora/pull/4321>"
+},
+{
+"type": "message",
+"ts": "1782825793.285809",
+"user": "U10000108",
+"text": "[ABC-656] Remove the unused feature flag\n<https://github.com/acme/mesh/pull/6888/>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1782800789.311509",
+"user": "U10000107",
+"text": "[ABC-663] Rename the status column\n• <https://github.com/acme/catalog/pull/6999>\n• <https://github.com/acme/deploy/pull/5244|deploy#5244>\n• <https://github.com/Acme/Mesh/pull/4117>"
+},
+{
+"type": "message",
+"ts": "1782758693.473009",
+"user": "U10000104",
+"text": "[ABC-133] Bump the logging library\n<https://github.com/acme/connect/pull/3079/changes#top>"
+},
+{
+"type": "message",
+"ts": "1782746726.202809",
+"user": "U10000108",
+"text": "Cache the settings lookup\n• <https://github.com/acme/deploy/pull/8768/files|files>\n• <https://github.com/acme/echo/pull/4494>\n• ```https://github.com/acme/connect/pull/808```\nagain <https://github.com/acme/deploy/pull/8768|#8768>"
+},
+{
+"type": "message",
+"ts": "1782743822.165909",
+"user": "U10000110",
+"text": "[ABC-619] Validate the upload size\n<https://github.com/acme/deploy/pull/3065>"
+},
+{
+"type": "message",
+"ts": "1782715680.110509",
+"user": "U10000103",
+"text": "[ABC-281] Handle an empty response from the search API\n<https://github.com/acme/slate/pull/7932|github.com/acme/slate/pull/7932>\nagain <https://github.com/acme/slate/pull/7932|#7932>"
+},
+{
+"type": "message",
+"ts": "1782676081.568509",
+"user": "U10000104",
+"text": "[No ticket] Fix pagination on the list view\n<https://github.com/acme/agora/pull/7680|agora#7680>"
+},
+{
+"type": "message",
+"ts": "1782657512.382409",
+"user": "U10000111",
+"text": "[ABC-834] Show a spinner while saving\n<https://github.com/acme/bolt/pull/5838/>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1782644626.685109",
+"user": "U10000106",
+"text": "[ABC-331] Handle an empty response from the search API\n<https://github.com/acme/echo/pull/6733|github.com/acme/echo/pull/6733>\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1782613594.586409",
+"user": "U10000104",
+"text": "[ABC-700] Tidy the config loader\n<https://github.com/acme/bolt/pull/1420/changes#top>"
+},
+{
+"type": "message",
+"ts": "1782592727.139509",
+"user": "U10000103",
+"text": "[ABC-281] Add retry to the export job\n<https://github.com/acme/bolt/pull/4980>"
+},
+{
+"type": "message",
+"ts": "1782555054.121609",
+"user": "U10000112",
+"text": "[ABC-366] Bump the logging library\n<https://github.com/acme/catalog/actions/runs/101/job/202?pr=3|ci>"
+},
+{
+"type": "message",
+"ts": "1782553034.547409",
+"user": "U10000101",
+"text": "[ABC-536] Remove the unused feature flag\n• <https://github.com/acme/bolt/pull/8541>\n• <https://github.com/acme/slate/pull/1602>\nagain <https://github.com/acme/bolt/pull/8541|#8541>"
+},
+{
+"type": "message",
+"ts": "1782526705.935809",
+"user": "U10000101",
+"text": "[ABC-178] Remove the unused feature flag\n<https://github.com/acme/deploy/pull/6949/changes|deploy>"
+},
+{
+"type": "message",
+"ts": "1782502955.642509",
+"user": "U10000108",
+"text": "Cache the settings lookup\n• <https://github.com/acme/pubsite/pull/1347|pubsite#1347>\n• <https://github.com/acme/agora/pull/2527>"
+},
+{
+"type": "message",
+"ts": "1782491397.875009",
+"user": "U10000104",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/connect/pull/8627>\nsee github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1782462216.314409",
+"user": "U10000109",
+"text": "[ABC-957] Bump the logging library\n• <https://github.com/acme/echo/pull/144|github.com/acme/echo/pull/144>\n• <https://github.com/acme/bolt/pull/5075/changes#top>\n• <https://github.com/acme/mesh/pull/2550/changes|mesh>\n• <https://github.com/Acme/Agora/pull/475>"
+},
+{
+"type": "message",
+"ts": "1782393432.593409",
+"user": "U10000111",
+"text": "[ABC-761] Handle an empty response from the search API\n<http://github.com/acme/echo/pull/7145|echo>"
+},
+{
+"type": "message",
+"ts": "1782369278.876009",
+"user": "U10000106",
+"text": "Show a spinner while saving\n<https://github.com/acme/agora/pull/2920/>"
+},
+{
+"type": "message",
+"ts": "1782308912.311709",
+"user": "U10000102",
+"text": "[ABC-437] Fix pagination on the list view\n<https://github.com/acme/slate/pull/6536|slate#6536>"
+},
+{
+"type": "message",
+"ts": "1782286648.755109",
+"user": "U10000103",
+"text": "[No ticket] Fix pagination on the list view\n<https://github.com/acme/echo/pull/4170/files|files>"
+},
+{
+"type": "message",
+"ts": "1782263517.777209",
+"user": "U10000102",
+"text": "Rename the status column\n<https://github.com/acme/cms/pull/1099/changes#top>"
+},
+{
+"type": "message",
+"ts": "1782243895.513909",
+"user": "U10000110",
+"text": "Cache the settings lookup\n• <https://github.com/acme/catalog/pull/5501|github.com/acme/catalog/pull/5501>\n• <https://github.com/acme/bolt/pull/3956|bolt#3956>\n• <https://github.com/acme/galaxy/pull/3848>\n• <http://github.com/acme/deploy/pull/4773|deploy>"
+},
+{
+"type": "message",
+"ts": "1782179404.010209",
+"user": "U10000107",
+"text": "[ABC-814] Show a spinner while saving\n• <https://github.com/acme/agora/pull/6328|github.com/acme/agora/pull/6328>\n• ```https://github.com/acme/connect/pull/8627```\n• <https://github.com/acme/slate/pull/5520/>\n• <http://github.com/acme/cms/pull/6434|cms>"
+},
+{
+"type": "message",
+"ts": "1782142652.349709",
+"user": "U10000102",
+"text": "Cache the settings lookup\n• <https://github.com/acme/connect/pull/7141/>\n• <https://github.com/acme/mesh/pull/7905/>\nagain <https://github.com/acme/connect/pull/7141|#7141>"
+},
+{
+"type": "message",
+"ts": "1782076443.045009",
+"user": "U10000110",
+"text": "[ABC-227] Remove the unused feature flag\n<http://github.com/acme/connect/pull/6136|connect>"
+},
+{
+"type": "message",
+"ts": "1781964115.401209",
+"user": "U10000105",
+"text": "Remove the unused feature flag\n<https://github.com/acme/cms/pull/4461>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1781833051.257409",
+"user": "U10000104",
+"text": "[ABC-731] Show a spinner while saving\n<https://github.com/Acme/Bolt/pull/1777>"
+},
+{
+"type": "message",
+"ts": "1781810469.864209",
+"user": "U10000103",
+"text": "[ABC-496] Add a health check endpoint\n<https://github.com/acme/catalog/pull/6800>"
+},
+{
+"type": "message",
+"ts": "1781681197.242309",
+"user": "U10000105",
+"text": "Remove the unused feature flag\n<https://github.com/acme/connect/pull/3286>"
+},
+{
+"type": "message",
+"ts": "1781637475.314409",
+"user": "U10000110",
+"text": "Add a health check endpoint\n```https://github.com/acme/pubsite/pull/3283```"
+},
+{
+"type": "message",
+"ts": "1781629720.734609",
+"user": "U10000102",
+"text": "[No ticket] Show a spinner while saving\n<https://github.com/acme/cms/pull/3046/changes|cms>\nagain <https://github.com/acme/cms/pull/3046|#3046>"
+},
+{
+"type": "message",
+"ts": "1781589008.570209",
+"user": "U10000101",
+"text": "[ABC-803] Bump the logging library\n<https://github.com/acme/mesh/pull/5400/files|files>"
+},
+{
+"type": "message",
+"ts": "1781583965.037609",
+"user": "U10000101",
+"text": "Validate the upload size\n• <https://github.com/Acme/Slate/pull/7932>\n• <https://github.com/acme/galaxy/pull/7025/changes|galaxy>\n• <https://github.com/Acme/Galaxy/pull/6691>"
+},
+{
+"type": "message",
+"ts": "1781531790.112809",
+"user": "U10000111",
+"text": "[ABC-242] Rename the status column\n<https://github.com/acme/slate/pull/1255|github.com/acme/slate/pull/1255>"
+},
+{
+"type": "message",
+"ts": "1781530012.847809",
+"user": "U10000101",
+"text": "Validate the upload size\n<https://github.com/acme/deploy/pull/3009/files|files>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1781522228.345909",
+"user": "U10000107",
+"text": "[ABC-323] Handle an empty response from the search API\n• <https://github.com/acme/cms/pull/4767>\n• <http://github.com/acme/pubsite/pull/8638|pubsite>"
+},
+{
+"type": "message",
+"ts": "1781484508.569309",
+"user": "U10000106",
+"text": "[ABC-936] Add a health check endpoint\n<https://github.com/acme/agora/pull/1387|agora#1387>"
+},
+{
+"type": "message",
+"ts": "1781364658.773109",
+"user": "U10000108",
+"text": "[ABC-753] Show a spinner while saving\n<https://github.com/acme/cms/pull/3418/changes|cms>"
+},
+{
+"type": "message",
+"ts": "1781364130.784409",
+"user": "U10000101",
+"text": "[ABC-824] Rename the status column\n<https://github.com/acme/cms/pull/4259|github.com/acme/cms/pull/4259>"
+},
+{
+"type": "message",
+"ts": "1781359213.665109",
+"user": "U10000104",
+"text": "Speed up the nightly report\n• <https://github.com/acme/mesh/pull/2601|mesh#2601>\n• <https://github.com/acme/galaxy/pull/6293|galaxy#6293>\n• ```https://github.com/acme/slate/pull/2844```"
+},
+{
+"type": "message",
+"ts": "1781341841.677109",
+"user": "U10000101",
+"text": "[ABC-946] Tidy the config loader\n<https://github.com/acme/pubsite/pull/7526>"
+},
+{
+"type": "message",
+"ts": "1781293500.583509",
+"user": "U10000110",
+"text": "[ABC-228] Validate the upload size\n<https://github.com/acme/catalog/pull/6806/>"
+},
+{
+"type": "message",
+"ts": "1781290132.033209",
+"user": "U10000112",
+"text": "[ABC-650] Remove the unused feature flag\n<https://github.com/acme/deploy/pull/3763|github.com/acme/deploy/pull/3763>\n<https://github.com/acme/handbook/blob/main/arch/pairing.md>"
+},
+{
+"type": "message",
+"ts": "1781265288.427909",
+"user": "U10000102",
+"text": "Bump the logging library\n• ```https://github.com/acme/catalog/pull/10```\n• <http://github.com/acme/connect/pull/3627|connect>"
+},
+{
+"type": "message",
+"ts": "1781256331.174009",
+"user": "U10000112",
+"text": "[ABC-117] Rename the status column\n<https://github.com/Acme/Mesh/pull/6506>"
+},
+{
+"type": "message",
+"ts": "1781228564.575409",
+"user": "U10000105",
+"text": "[ABC-481] Bump the logging library\n<https://github.com/acme/mesh/pull/4372|mesh#4372>"
+},
+{
+"type": "message",
+"ts": "1781228348.958009",
+"user": "U10000110",
+"text": "Tidy the config loader\n• <https://github.com/acme/echo/pull/7928/changes|echo>\n• <http://github.com/acme/galaxy/pull/5482|galaxy>\n• <https://github.com/acme/slate/pull/5165>"
+},
+{
+"type": "message",
+"ts": "1781154866.401209",
+"user": "U10000101",
+"text": "[ABC-665] Cache the settings lookup\n• <https://github.com/acme/deploy/pull/1410>\n• ```https://github.com/acme/mesh/pull/68```"
+},
+{
+"type": "message",
+"ts": "1781148084.143209",
+"user": "U10000104",
+"text": "[ABC-218] Rename the status column\n• <https://github.com/acme/mesh/pull/4505>\n• <https://github.com/acme/mesh/pull/383|github.com/acme/mesh/pull/383>\n• <https://github.com/acme/pubsite/pull/4773/files|files>"
+},
+{
+"type": "message",
+"ts": "1780996753.361609",
+"user": "U10000111",
+"text": "Validate the upload size\n• <https://github.com/acme/connect/pull/5170|connect#5170>\n• <https://github.com/acme/slate/pull/2443/>\n• <https://github.com/Acme/Deploy/pull/8233>\n• <https://github.com/acme/connect/pull/3709>"
+},
+{
+"type": "message",
+"ts": "1780975026.984209",
+"user": "U10000111",
+"text": "[ABC-681] Speed up the nightly report\n• <https://github.com/acme/slate/pull/3150/changes#top>\n• <https://github.com/acme/galaxy/pull/405/changes|galaxy>"
+},
+{
+"type": "message",
+"ts": "1780958435.152509",
+"user": "U10000102",
+"text": "[ABC-379] Cache the settings lookup\n• <https://github.com/acme/pubsite/pull/8051/>\n• <https://github.com/acme/bolt/pull/2706/changes#top>\n• <https://github.com/acme/bolt/pull/3077/>"
+},
+{
+"type": "message",
+"ts": "1780924357.169509",
+"user": "U10000108",
+"text": "[ABC-299] Speed up the nightly report\n• <https://github.com/acme/deploy/pull/2993>\n• <https://github.com/acme/agora/pull/6894>\n• <https://github.com/acme/slate/pull/2596>"
+},
+{
+"type": "message",
+"ts": "1780919506.852709",
+"user": "U10000108",
+"text": "[ABC-698] Remove the unused feature flag\n```https://github.com/acme/galaxy/pull/705```"
+},
+{
+"type": "message",
+"ts": "1780885515.846309",
+"user": "U10000101",
+"text": "[ABC-437] Validate the upload size\n• <https://github.com/acme/agora/pull/6100>\n• <https://github.com/acme/cms/pull/6922>"
+},
+{
+"type": "message",
+"ts": "1780884098.463009",
+"user": "U10000108",
+"text": "[ABC-629] Add a health check endpoint\n<https://github.com/acme/connect/pull/2011/>\nagain <https://github.com/acme/connect/pull/2011|#2011>"
+},
+{
+"type": "message",
+"ts": "1780802422.319009",
+"user": "U10000101",
+"text": "[ABC-341] Handle an empty response from the search API\n• <https://github.com/acme/bolt/pull/3337|bolt#3337>\n• <https://github.com/acme/connect/pull/1705|github.com/acme/connect/pull/1705>\n• <https://github.com/acme/connect/pull/7153|github.com/acme/connect/pull/7153>"
+},
+{
+"type": "message",
+"ts": "1780738300.442409",
+"user": "U10000104",
+"text": "Rename the status column\n<https://github.com/acme/deploy/pull/5629/files|files>"
+},
+{
+"type": "message",
+"ts": "1780713480.885909",
+"user": "U10000105",
+"text": "Rename the status column\n<https://github.com/acme/catalog/pull/5283|catalog#5283>"
+},
+{
+"type": "message",
+"ts": "1780653906.543209",
+"user": "U10000111",
+"text": "Speed up the nightly report\n```https://github.com/acme/galaxy/pull/3998```"
+},
+{
+"type": "message",
+"ts": "1780647049.925809",
+"user": "U10000101",
+"text": "[ABC-398] Show a spinner while saving\n<https://github.com/acme/pubsite/pull/6350>\nagain <https://github.com/acme/pubsite/pull/6350|#6350>"
+},
+{
+"type": "message",
+"ts": "1780645947.851109",
+"user": "U10000101",
+"text": "form check\n```https://github.com/acme/mesh/pull/1807```"
+},
+{
+"type": "message",
+"ts": "1780645946.851109",
+"user": "U10000112",
+"text": "Rename the status column\n<https://github.com/acme/agora/pull/2139|github.com/acme/agora/pull/2139>"
+},
+{
+"type": "message",
+"ts": "1780640714.796409",
+"user": "U10000106",
+"text": "[ABC-716] Add a health check endpoint\n<https://github.com/acme/bolt/pull/258|github.com/acme/bolt/pull/258>"
+},
+{
+"type": "message",
+"ts": "1780639635.265409",
+"user": "U10000102",
+"text": "[ABC-344] Add retry to the export job\n• <https://github.com/acme/deploy/pull/3009|deploy#3009>\n• <https://github.com/acme/slate/pull/4720|slate#4720>\n• <https://github.com/acme/mesh/pull/1916/changes|mesh>"
+},
+{
+"type": "message",
+"ts": "1780611271.708609",
+"user": "U10000102",
+"text": "[ABC-243] Handle an empty response from the search API\n<https://github.com/acme/echo/pull/6969|github.com/acme/echo/pull/6969>"
+},
+{
+"type": "message",
+"ts": "1780584908.965009",
+"user": "U10000106",
+"text": "[ABC-764] Bump the logging library\n• <https://github.com/acme/slate/pull/8539|github.com/acme/slate/pull/8539>\n• <https://github.com/Acme/Slate/pull/4726>\n• <https://github.com/acme/pubsite/pull/350/changes|pubsite>\n• <https://github.com/acme/connect/pull/1266|github.com/acme/connect/pull/1266>"
+},
+{
+"type": "message",
+"ts": "1780559894.551109",
+"user": "U10000111",
+"text": "[ABC-331] Fix pagination on the list view\n```https://github.com/acme/deploy/pull/1489```"
+},
+{
+"type": "message",
+"ts": "1780545446.084809",
+"user": "U10000111",
+"text": "[ABC-293] Handle an empty response from the search API\n```https://github.com/acme/pubsite/pull/4896```\n<https://github.com/acme/catalog/actions/runs/101/job/202?pr=3|ci>"
+},
+{
+"type": "message",
+"ts": "1780508274.119409",
+"user": "U10000101",
+"text": "form check\n<https://github.com/Acme/Galaxy/pull/7548>"
+},
+{
+"type": "message",
+"ts": "1780508273.119409",
+"user": "U10000109",
+"text": "Show a spinner while saving\n<https://github.com/acme/slate/pull/3623/>"
+},
+{
+"type": "message",
+"ts": "1780492247.817509",
+"user": "U10000111",
+"text": "[No ticket] Fix pagination on the list view\n• <https://github.com/acme/galaxy/pull/1189/files|files>\n• <https://github.com/acme/agora/pull/2858/changes#top>\n• <https://github.com/acme/pubsite/pull/129/changes#top>"
+},
+{
+"type": "message",
+"ts": "1780452941.367409",
+"user": "U10000111",
+"text": "[ABC-708] Validate the upload size\n```https://github.com/acme/connect/pull/2254```"
+},
+{
+"type": "message",
+"ts": "1780445170.351709",
+"user": "U10000106",
+"text": "Show a spinner while saving\n<https://github.com/acme/galaxy/pull/5763|github.com/acme/galaxy/pull/5763>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1780428141.149009",
+"user": "U10000110",
+"text": "[No ticket] Tidy the config loader\n• <https://github.com/acme/bolt/pull/7920>\n• <https://github.com/acme/cms/pull/7644|github.com/acme/cms/pull/7644>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1780395884.066709",
+"user": "U10000111",
+"text": "[No ticket] Show a spinner while saving\n<https://github.com/acme/agora/pull/451/changes|agora>\n<https://git.example.com/github/catalog/pulls/5>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1780391130.855809",
+"user": "U10000106",
+"text": "[ABC-844] Add a health check endpoint\n<https://github.com/acme/deploy/pull/8583|deploy#8583>"
+},
+{
+"type": "message",
+"ts": "1780385241.394709",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/catalog/pull/4568/files|files>"
+},
+{
+"type": "message",
+"ts": "1780385240.394709",
+"user": "U10000103",
+"text": "Tidy the config loader\n<https://github.com/acme/agora/pull/1223>"
+},
+{
+"type": "message",
+"ts": "1780355807.766409",
+"user": "U10000111",
+"text": "[ABC-574] Add a health check endpoint\n<http://github.com/acme/echo/pull/7113|echo>"
+},
+{
+"type": "message",
+"ts": "1780350960.488009",
+"user": "U10000108",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/galaxy/pull/3976>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1780342356.670009",
+"user": "U10000104",
+"text": "Fix pagination on the list view\n<https://github.com/acme/pubsite/pull/1364/>\nagain <https://github.com/acme/pubsite/pull/1364|#1364>"
+},
+{
+"type": "message",
+"ts": "1780303109.722209",
+"user": "U10000104",
+"text": "[ABC-829] Add retry to the export job"
+},
+{
+"type": "message",
+"ts": "1780296729.819509",
+"user": "U10000104",
+"text": "[ABC-626] Validate the upload size\n<https://github.com/acme/deploy/pull/7687>"
+},
+{
+"type": "message",
+"ts": "1780288505.380609",
+"user": "U10000111",
+"text": "[ABC-458] Speed up the nightly report\n• <https://github.com/acme/deploy/pull/6961/changes|deploy>\n• <https://github.com/acme/mesh/pull/4651/files|files>\n• <https://github.com/Acme/Catalog/pull/2637>\n<https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1780263795.837909",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/agora/pull/5809/>"
+},
+{
+"type": "message",
+"ts": "1780263794.837909",
+"user": "U10000103",
+"text": "[ABC-328] Tidy the config loader\n<https://github.com/acme/agora/pull/5853>"
+},
+{
+"type": "message",
+"ts": "1780249057.365309",
+"user": "U10000107",
+"text": "[No ticket] Speed up the nightly report\n<https://github.com/acme/slate/pull/8899|slate#8899>"
+},
+{
+"type": "message",
+"ts": "1780195372.382509",
+"user": "U10000105",
+"text": "Speed up the nightly report\n• <https://github.com/acme/deploy/pull/8597>\n• <https://github.com/Acme/Echo/pull/3194>"
+},
+{
+"type": "message",
+"ts": "1780157561.659009",
+"user": "U10000107",
+"text": "Tidy the config loader\n<https://github.com/acme/slate/pull/42>"
+},
+{
+"type": "message",
+"ts": "1780029767.638509",
+"user": "U10000102",
+"text": "not a PR here: see github.com/acme/catalog/pull/8998 (no scheme)"
+},
+{
+"type": "message",
+"ts": "1780029765.638509",
+"user": "U10000102",
+"text": "[ABC-594] Bump the logging library\n• <https://github.com/acme/pubsite/pull/3664|github.com/acme/pubsite/pull/3664>\n• <https://github.com/acme/deploy/pull/1471>\n• <https://github.com/acme/mesh/pull/7308>"
+},
+{
+"type": "message",
+"ts": "1779999733.997209",
+"user": "U10000103",
+"text": "[ABC-279] Remove the unused feature flag\n• <https://github.com/acme/galaxy/pull/1477|github.com/acme/galaxy/pull/1477>\n• <https://github.com/acme/bolt/pull/4112|github.com/acme/bolt/pull/4112>\n• <https://github.com/acme/galaxy/pull/7362>"
+},
+{
+"type": "message",
+"ts": "1779973904.956909",
+"user": "U10000106",
+"text": "[ABC-666] Handle an empty response from the search API\n<https://github.com/acme/connect/pull/5863>"
+},
+{
+"type": "message",
+"ts": "1779973790.611409",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/galaxy/pull/6343/changes#top>"
+},
+{
+"type": "message",
+"ts": "1779973789.611409",
+"user": "U10000112",
+"text": "Validate the upload size\n• <https://github.com/acme/slate/pull/6352|slate#6352>\n• <https://github.com/acme/catalog/pull/4866/changes#top>\n• <https://github.com/acme/connect/pull/7479>"
+},
+{
+"type": "message",
+"ts": "1779900234.758109",
+"user": "U10000103",
+"text": "[ABC-612] Bump the logging library\n• <https://github.com/acme/slate/pull/6365>\n• <https://github.com/acme/agora/pull/6468/>\n• <https://github.com/acme/bolt/pull/8291>"
+},
+{
+"type": "message",
+"ts": "1779888804.518509",
+"user": "U10000109",
+"text": "[No ticket] Add retry to the export job\n<https://github.com/acme/deploy/pull/6117|deploy#6117>"
+},
+{
+"type": "message",
+"ts": "1779873442.219609",
+"user": "U10000108",
+"text": "[ABC-982] Fix pagination on the list view\n<https://github.com/acme/deploy/pull/7697>"
+},
+{
+"type": "message",
+"ts": "1779854220.882009",
+"user": "U10000107",
+"text": "[ABC-507] Bump the logging library\n<https://github.com/acme/agora/pull/1875|agora#1875>"
+},
+{
+"type": "message",
+"ts": "1779853151.166309",
+"user": "U10000103",
+"text": "Validate the upload size\n<https://github.com/acme/echo/pull/8071|github.com/acme/echo/pull/8071>"
+},
+{
+"type": "message",
+"ts": "1779816923.539609",
+"user": "U10000112",
+"text": "[ABC-389] Show a spinner while saving\n• <https://github.com/acme/catalog/pull/1213/>\n• <https://github.com/acme/connect/pull/1857|github.com/acme/connect/pull/1857>"
+},
+{
+"type": "message",
+"ts": "1779803002.603009",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/mesh/pull/4949/changes|mesh>"
+},
+{
+"type": "message",
+"ts": "1779803001.603009",
+"user": "U10000111",
+"text": "Handle an empty response from the search API"
+},
+{
+"type": "message",
+"ts": "1779801570.084309",
+"user": "U10000102",
+"text": "not a PR here: <https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1779801568.084309",
+"user": "U10000106",
+"text": "Tidy the config loader\n<https://github.com/acme/catalog/pull/514|catalog#514>"
+},
+{
+"type": "message",
+"ts": "1779768321.685509",
+"user": "U10000112",
+"text": "Validate the upload size\n<https://github.com/acme/mesh/pull/445|github.com/acme/mesh/pull/445>"
+},
+{
+"type": "message",
+"ts": "1779758172.619809",
+"user": "U10000110",
+"text": "[ABC-501] Cache the settings lookup\n<http://github.com/acme/galaxy/pull/2427|galaxy>"
+},
+{
+"type": "message",
+"ts": "1779728655.241309",
+"user": "U10000112",
+"text": "[ABC-671] Handle an empty response from the search API\n<https://github.com/acme/connect/pull/2748|connect#2748>"
+},
+{
+"type": "message",
+"ts": "1779718083.928909",
+"user": "U10000112",
+"text": "Show a spinner while saving\n• <https://github.com/acme/agora/pull/1223/changes#top>\n• ```https://github.com/acme/echo/pull/2172```\n• <https://github.com/acme/connect/pull/1833/changes|connect>"
+},
+{
+"type": "message",
+"ts": "1779649946.215809",
+"user": "U10000101",
+"text": "[ABC-320] Fix pagination on the list view\n• <https://github.com/acme/deploy/pull/7697>\n• <https://github.com/acme/agora/pull/6455|agora#6455>\n• <http://github.com/acme/bolt/pull/7715|bolt>\n• <https://github.com/Acme/Cms/pull/6416>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1779580610.660709",
+"user": "U10000101",
+"text": "form check\n<http://github.com/acme/deploy/pull/4798|deploy>"
+},
+{
+"type": "message",
+"ts": "1779580609.660709",
+"user": "U10000108",
+"text": "[No ticket] Bump the logging library\n<https://github.com/acme/catalog/pull/669>"
+},
+{
+"type": "message",
+"ts": "1779560412.725209",
+"user": "U10000101",
+"text": "[ABC-412] Show a spinner while saving\n```https://github.com/acme/cms/pull/3418```"
+},
+{
+"type": "message",
+"ts": "1779525764.238609",
+"user": "U10000107",
+"text": "[ABC-347] Add retry to the export job\n<https://example.com/x|https://github.com/acme/catalog/pull/8999>"
+},
+{
+"type": "message",
+"ts": "1779523689.996109",
+"user": "U10000109",
+"text": "[ABC-375] Tidy the config loader\n<https://github.com/acme/slate/pull/5643|slate#5643>"
+},
+{
+"type": "message",
+"ts": "1779503847.023309",
+"user": "U10000102",
+"text": "[ABC-614] Rename the status column\n• <https://github.com/acme/galaxy/pull/5330|github.com/acme/galaxy/pull/5330>\n• <https://github.com/acme/catalog/pull/5231|catalog#5231>"
+},
+{
+"type": "message",
+"ts": "1779483208.306809",
+"user": "U10000102",
+"text": "not a PR here: <https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1779483206.306809",
+"user": "U10000108",
+"text": "Cache the settings lookup\n<https://github.com/acme/slate/pull/42/changes#top>"
+},
+{
+"type": "message",
+"ts": "1779481983.094309",
+"user": "U10000110",
+"text": "Rename the status column\n<https://github.com/acme/bolt/pull/4684/>"
+},
+{
+"type": "message",
+"ts": "1779470396.464509",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/slate/pull/7712|github.com/acme/slate/pull/7712>"
+},
+{
+"type": "message",
+"ts": "1779470395.464509",
+"user": "U10000104",
+"text": "[ABC-557] Speed up the nightly report\n<https://github.com/acme/agora/pull/5540>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1779435594.080209",
+"user": "U10000101",
+"text": "[ABC-822] Add a health check endpoint\n<https://github.com/acme/mesh/pull/6369/changes#top>"
+},
+{
+"type": "message",
+"ts": "1779425465.262109",
+"user": "U10000105",
+"text": "[ABC-198] Remove the unused feature flag\n<https://github.com/Acme/Echo/pull/1837>\n<https://git.example.com/github/catalog/pulls/5>"
+},
+{
+"type": "message",
+"ts": "1779316340.522509",
+"user": "U10000107",
+"text": "[ABC-394] Add a health check endpoint\n<http://github.com/acme/agora/pull/2139|agora>"
+},
+{
+"type": "message",
+"ts": "1779295823.008509",
+"user": "U10000102",
+"text": "[ABC-859] Validate the upload size\n• <https://github.com/acme/deploy/pull/2838/changes#top>\n• <https://github.com/acme/bolt/pull/4791|github.com/acme/bolt/pull/4791>\n• <https://github.com/acme/mesh/pull/6809|mesh#6809>"
+},
+{
+"type": "message",
+"ts": "1779225903.121209",
+"user": "U10000111",
+"text": "[ABC-183] Add a health check endpoint\n• <https://github.com/acme/mesh/pull/7000|github.com/acme/mesh/pull/7000>\n• <https://github.com/acme/connect/pull/8224>\n• <https://github.com/acme/deploy/pull/7775|github.com/acme/deploy/pull/7775>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1779215913.344409",
+"user": "U10000104",
+"text": "[ABC-249] Rename the status column\n• <https://github.com/acme/catalog/pull/2122>\n• <https://github.com/acme/mesh/pull/6369/changes#top>"
+},
+{
+"type": "message",
+"ts": "1779191364.325109",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/slate/pull/44|github.com/acme/slate/pull/44>"
+},
+{
+"type": "message",
+"ts": "1779191363.325109",
+"user": "U10000103",
+"text": "[ABC-867] Fix pagination on the list view\n• <https://github.com/acme/connect/pull/5669|connect#5669>\n• <https://github.com/acme/connect/pull/3259>"
+},
+{
+"type": "message",
+"ts": "1779155235.789609",
+"user": "U10000110",
+"text": "[ABC-959] Handle an empty response from the search API\n<https://github.com/acme/deploy/pull/3428>"
+},
+{
+"type": "message",
+"ts": "1779075969.306209",
+"user": "U10000102",
+"text": "not a PR here: <https://git.example.com/github/catalog/pulls/5>"
+},
+{
+"type": "message",
+"ts": "1779075967.306209",
+"user": "U10000102",
+"text": "[ABC-660] Validate the upload size\n<https://github.com/acme/cms/pull/6405/files|files>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1779057782.400309",
+"user": "U10000107",
+"text": "Add a health check endpoint\n• <https://github.com/Acme/Galaxy/pull/2427>\n• <https://github.com/acme/echo/pull/2941>"
+},
+{
+"type": "message",
+"ts": "1779015470.765009",
+"user": "U10000102",
+"text": "Add a health check endpoint"
+},
+{
+"type": "message",
+"ts": "1778969050.747409",
+"user": "U10000109",
+"text": "[ABC-320] Handle an empty response from the search API\n<https://github.com/acme/bolt/pull/3890|github.com/acme/bolt/pull/3890>"
+},
+{
+"type": "message",
+"ts": "1778912983.775709",
+"user": "U10000109",
+"text": "[ABC-354] Add a health check endpoint\n• <https://github.com/acme/pubsite/pull/712|github.com/acme/pubsite/pull/712>\n• <https://github.com/acme/galaxy/pull/7265|github.com/acme/galaxy/pull/7265>\n• <https://github.com/acme/connect/pull/1879|github.com/acme/connect/pull/1879>\n• <https://github.com/acme/cms/pull/3666>"
+},
+{
+"type": "message",
+"ts": "1778883311.171009",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/echo/pull/1980|echo#1980>"
+},
+{
+"type": "message",
+"ts": "1778883310.171009",
+"user": "U10000106",
+"text": "[ABC-655] Show a spinner while saving\n<https://github.com/acme/slate/pull/2811/changes#top>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778857091.932009",
+"user": "U10000109",
+"text": "[ABC-219] Tidy the config loader\n<https://github.com/acme/deploy/pull/7683/>"
+},
+{
+"type": "message",
+"ts": "1778856340.684809",
+"user": "U10000111",
+"text": "[No ticket] Add retry to the export job\n• ```https://github.com/acme/slate/pull/2216```\n• <https://github.com/acme/deploy/pull/7487|github.com/acme/deploy/pull/7487>\n• <https://github.com/acme/deploy/pull/3698|deploy#3698>"
+},
+{
+"type": "message",
+"ts": "1778755882.148209",
+"user": "U10000109",
+"text": "Add retry to the export job\n• <https://github.com/acme/echo/pull/4393|echo#4393>\n• <https://github.com/acme/deploy/pull/6117|github.com/acme/deploy/pull/6117>"
+},
+{
+"type": "message",
+"ts": "1778725153.229009",
+"user": "U10000101",
+"text": "Add a health check endpoint\n<https://github.com/acme/catalog/pull/1132|github.com/acme/catalog/pull/1132>"
+},
+{
+"type": "message",
+"ts": "1778702894.361309",
+"user": "U10000101",
+"text": "Cache the settings lookup\n<https://github.com/acme/connect/pull/6430>"
+},
+{
+"type": "message",
+"ts": "1778647798.871809",
+"user": "U10000102",
+"text": "not a PR here: <https://github.com/other/catalog/pull/5>"
+},
+{
+"type": "message",
+"ts": "1778647796.871809",
+"user": "U10000101",
+"text": "Bump the logging library\n<https://github.com/acme/echo/pull/8636/files|files>"
+},
+{
+"type": "message",
+"ts": "1778597233.790109",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/bolt/pull/7116|bolt#7116>"
+},
+{
+"type": "message",
+"ts": "1778597232.790109",
+"user": "U10000101",
+"text": "[ABC-946] Validate the upload size\n<https://github.com/acme/echo/pull/5692>"
+},
+{
+"type": "message",
+"ts": "1778594400.500100",
+"user": "U10000104",
+"text": "<https://github.com/acme/connect/pull/3101>"
+},
+{
+"type": "message",
+"ts": "1778550498.793709",
+"user": "U10000101",
+"text": "Tidy the config loader\n• <https://github.com/acme/catalog/pull/7568/>\n• <https://github.com/Acme/Agora/pull/5931>\n• <https://github.com/acme/catalog/pull/3218>\n• <https://github.com/acme/catalog/pull/3209>"
+},
+{
+"type": "message",
+"ts": "1778547797.689209",
+"user": "U10000106",
+"text": "Handle an empty response from the search API\n• <https://github.com/acme/slate/pull/447|slate#447>\n• <https://github.com/Acme/Pubsite/pull/3594>\n• <https://github.com/acme/slate/pull/8899/changes|slate>"
+},
+{
+"type": "message",
+"ts": "1778534848.755109",
+"user": "U10000110",
+"text": "[ABC-921] Remove the unused feature flag\n• <https://github.com/acme/slate/pull/2981>\n• <https://github.com/acme/echo/pull/7411>\n• <https://github.com/acme/pubsite/pull/2847|github.com/acme/pubsite/pull/2847>"
+},
+{
+"type": "message",
+"ts": "1778515726.987709",
+"user": "U10000107",
+"text": "Validate the upload size\n<https://github.com/acme/catalog/pull/4554>"
+},
+{
+"type": "message",
+"ts": "1778508352.152609",
+"user": "U10000103",
+"text": "[ABC-915] Add retry to the export job\n• <https://github.com/acme/catalog/pull/224|catalog#224>\n• <https://github.com/acme/galaxy/pull/113>\n• <https://github.com/acme/pubsite/pull/4136/files|files>\n• <https://github.com/acme/catalog/pull/4588>"
+},
+{
+"type": "message",
+"ts": "1778476774.053309",
+"user": "U10000104",
+"text": "Bump the logging library\n• <https://github.com/acme/echo/pull/4638|echo#4638>\n• <http://github.com/acme/slate/pull/3831|slate>"
+},
+{
+"type": "message",
+"ts": "1778410947.100409",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/pubsite/pull/6563>"
+},
+{
+"type": "message",
+"ts": "1778410946.100409",
+"user": "U10000111",
+"text": "Handle an empty response from the search API\n<https://github.com/acme/bolt/pull/6084/changes#top>\nagain <https://github.com/acme/bolt/pull/6084|#6084>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778403231.772609",
+"user": "U10000107",
+"text": "[ABC-645] Cache the settings lookup\n• ```https://github.com/acme/bolt/pull/2580```\n• <https://github.com/acme/echo/pull/8636>\n• <https://github.com/acme/agora/pull/958>"
+},
+{
+"type": "message",
+"ts": "1778329121.921409",
+"user": "U10000111",
+"text": "[ABC-483] Handle an empty response from the search API\n<https://github.com/acme/mesh/pull/3722>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778327398.109209",
+"user": "U10000102",
+"text": "not a PR here: <https://github.com/acme/handbook/blob/main/arch/pairing.md>"
+},
+{
+"type": "message",
+"ts": "1778327396.109209",
+"user": "U10000107",
+"text": "Validate the upload size\n<https://github.com/acme/connect/pull/7569>"
+},
+{
+"type": "message",
+"ts": "1778284054.919709",
+"user": "U10000102",
+"text": "Bump the logging library\n<https://github.com/acme/agora/pull/3268>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778273623.263509",
+"user": "U10000109",
+"text": "[ABC-126] Handle an empty response from the search API\n<https://github.com/acme/pubsite/pull/3942|github.com/acme/pubsite/pull/3942>\n<https://example.slack.com/archives/C1000009/p1784000000000100|thread>"
+},
+{
+"type": "message",
+"ts": "1778270496.939009",
+"user": "U10000102",
+"text": "[ABC-314] Fix pagination on the list view\n• ```https://github.com/acme/bolt/pull/7535```\n• <https://github.com/acme/agora/pull/3268/changes#top>\nagain <https://github.com/acme/bolt/pull/7535|#7535>"
+},
+{
+"type": "message",
+"ts": "1778223332.886509",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/deploy/pull/5833>"
+},
+{
+"type": "message",
+"ts": "1778223331.886509",
+"user": "U10000108",
+"text": "[No ticket] Add retry to the export job\n<https://github.com/acme/mesh/pull/139|mesh#139>"
+},
+{
+"type": "message",
+"ts": "1778127695.106709",
+"user": "U10000108",
+"text": "[ABC-909] Add retry to the export job\n• <https://github.com/acme/echo/pull/8400|github.com/acme/echo/pull/8400>\n• <https://github.com/acme/agora/pull/5999>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778112492.731209",
+"user": "U10000107",
+"text": "[ABC-505] Show a spinner while saving\n• <https://github.com/acme/deploy/pull/2394>\n• ```https://github.com/acme/bolt/pull/3329```\n• <https://github.com/acme/connect/pull/6430/>\n<!subteam^S1000001>"
+},
+{
+"type": "message",
+"ts": "1778110362.423709",
+"user": "U10000112",
+"text": "Show a spinner while saving\n<https://github.com/acme/galaxy/pull/2304/changes|galaxy>"
+},
+{
+"type": "message",
+"ts": "1778009618.812909",
+"user": "U10000109",
+"text": "Show a spinner while saving\n<https://github.com/acme/connect/pull/5765|github.com/acme/connect/pull/5765>"
+},
+{
+"type": "message",
+"ts": "1777929497.080509",
+"user": "U10000102",
+"text": "Add a health check endpoint\n<https://github.com/acme/slate/pull/103>"
+},
+{
+"type": "message",
+"ts": "1777915871.655109",
+"user": "U10000109",
+"text": "[ABC-996] Remove the unused feature flag\n<https://github.com/acme/bolt/pull/3916|bolt#3916>"
+},
+{
+"type": "message",
+"ts": "1777915160.981009",
+"user": "U10000102",
+"text": "not a PR here: <https://github.com/acme/catalog/actions/runs/101/job/202?pr=3|ci>"
+},
+{
+"type": "message",
+"ts": "1777915159.981009",
+"user": "U10000101",
+"text": "form check\n<https://github.com/acme/pubsite/pull/8653>"
+},
+{
+"type": "message",
+"ts": "1777915158.981009",
+"user": "U10000109",
+"text": "Bump the logging library\n• <https://github.com/acme/echo/pull/4853|echo#4853>\n• <https://github.com/acme/cms/pull/16>"
+}
+]

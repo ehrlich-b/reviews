@@ -8,7 +8,7 @@ import (
 // basePR returns a fully-populated PR so tests exercise every column. All
 // mutable fields are set to "v1" defaults so an upsert can prove v2 wins.
 func basePR(repo string, n int) *PullRequest {
-	ticket := "SLIDE-1"
+	ticket := "ABC-1"
 	ci := "success"
 	avatar := "https://avatars.example/u/alice"
 	review := "changes_requested"

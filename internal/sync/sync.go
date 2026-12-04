@@ -2,7 +2,6 @@ package sync
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ehrlich-b/reviews/internal/db"
+	"github.com/ehrlich-b/reviews/internal/giteaapi"
 	"github.com/ehrlich-b/reviews/internal/github"
 	"github.com/ehrlich-b/reviews/internal/jira"
 )
@@ -17,113 +17,106 @@ import (
 var ticketRe = regexp.MustCompile(`[A-Z]+-\d+`)
 
 type Syncer struct {
-	gh    githubSource
-	store *db.Store
-	jira  *jira.Client
+	gt           *giteaapi.Client
+	store        *db.Store
+	jira         *jira.Client
+	historyRepos map[string]bool
+	giteaOrg     string            // the mirror's org on Gitea
+	ghOrg        string            // the GitHub org its repos mirror: rows keep GitHub's names and numbers
+	defaults     map[string]string // Gitea repo name -> its default branch, from discovery (pr_refs' stack_base)
+	commits      commitCache       // the last-commit walk, by sha
 }
 
-type githubSource interface {
-	ViewerLogin() (string, error)
-	IsPullRequestOpen(repo string, number int) (bool, error)
-	DiscoverRepos([]string) ([]string, error)
-	FetchRepoPRs([]string) (map[string]github.RepoSnapshot, error)
-	FetchMergedPRs([]string) (map[string][]github.MergedPRNode, error)
-}
-
-func New(gh githubSource, store *db.Store) *Syncer {
-	return &Syncer{gh: gh, store: store}
+// New reads the GitHub mirror on Gitea: giteaOrg's repos stand for ghOrg's.
+func New(gt *giteaapi.Client, store *db.Store, giteaOrg, ghOrg string) *Syncer {
+	return &Syncer{gt: gt, store: store, giteaOrg: giteaOrg, ghOrg: ghOrg}
 }
 
 func (s *Syncer) SetJiraClient(c *jira.Client) {
 	s.jira = c
 }
 
-// IsPullRequestOpen checks the current GitHub state for a reminder candidate.
-func (s *Syncer) IsPullRequestOpen(repo string, number int) (bool, error) {
-	open, err := s.gh.IsPullRequestOpen(repo, number)
-	if err != nil {
-		return false, fmt.Errorf("check pull request %s#%d: %w", repo, number, err)
-	}
-	return open, nil
-}
-
 type Summary struct {
+	Truncated   []string // repos whose fetch failed or was partial: kept as they were, not marked fresh
 	Repos       int
 	Total       int
 	NeedsReview int
 	AuthorCourt int
 	Approved    int
 	Skipped     int
-	Complete    int
-	Partial     int
-	Unavailable int
+	Requests    int64 // Gitea API calls this sync made
 }
 
+// Run syncs every non-archived repo of the mirror's org. A repo's open set comes from Gitea and replaces what was
+// stored only when its fetch succeeded; one that failed keeps its rows and stays stale, so the nag's gate stays shut.
 func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
+	before := s.gt.Requests()
+	all, err := s.gt.OrgRepos(s.giteaOrg)
+	if err != nil {
+		return nil, fmt.Errorf("discover repos: %w", err)
+	}
+	var repos []string
+	discovered := map[string]bool{}
+	s.defaults = map[string]string{}
+	for _, r := range all {
+		s.defaults[r.Name] = r.DefaultBranch
+		if !r.Archived && r.Name != snapshotsRepo {
+			repos = append(repos, r.Name)
+			discovered[s.ghOrg+"/"+r.Name] = true
+		}
+	}
+
+	// Prune repos no longer in discovery (archived, deleted, or rows left from the GitHub sync)
 	prev, err := s.store.ListSyncedRepos()
 	if err != nil {
 		return nil, fmt.Errorf("list synced repos: %w", err)
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
-	viewer, err := s.gh.ViewerLogin()
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("get viewer: %w", err), s.markUnavailable(prev, now, err))
-	}
-	log.Printf("syncing as %s", viewer)
-
-	repos, err := s.gh.DiscoverRepos(orgs)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("discover repos: %w", err), s.markUnavailable(prev, now, err))
-	}
-
-	// Discovery only lists repos with open PRs and can lose visibility. Re-fetch
-	// tracked repos directly; disappearance alone is never evidence of closure.
-	seen := map[string]bool{}
-	var requested []string
-	for _, r := range repos {
-		if !seen[r] {
-			requested = append(requested, r)
-			seen[r] = true
-		}
-	}
 	for _, r := range prev {
-		if !seen[r] {
-			requested = append(requested, r)
-			seen[r] = true
+		if !discovered[r] {
+			s.store.PrunePRs(r, nil)
+			s.store.DeleteSyncState(r)
 		}
 	}
-	repos = requested
+	prs, err := s.store.ListPRs()
+	if err != nil {
+		return nil, fmt.Errorf("list PRs: %w", err)
+	}
+	for _, pr := range prs {
+		if !discovered[pr.Repo] {
+			s.store.PrunePRs(pr.Repo, nil)
+		}
+	}
 
 	if len(repos) == 0 {
 		log.Printf("no repos to sync")
 		return &Summary{}, nil
 	}
-	log.Printf("syncing %d repos", len(repos))
+	log.Printf("syncing %d repos from gitea org %s", len(repos), s.giteaOrg)
 
-	snapshots, fetchErr := s.gh.FetchRepoPRs(repos)
+	now := time.Now().UTC()
+	stamp := now.Format(time.RFC3339)
 	sum := &Summary{Repos: len(repos)}
-
-	for _, repo := range repos {
-		snapshot, ok := snapshots[repo]
-		if !ok {
-			snapshot = github.RepoSnapshot{Status: github.SnapshotUnavailable, Err: fmt.Errorf("snapshot omitted")}
-			fetchErr = errors.Join(fetchErr, fmt.Errorf("%s: %w", repo, snapshot.Err))
+	failed := 0
+	for _, name := range repos {
+		st := s.syncGiteaRepo(name, now)
+		open, err := s.storeRecords(st)
+		if err != nil {
+			return nil, fmt.Errorf("store %s: %w", st.full, err)
 		}
-		var rows []*db.PullRequest
-		for _, pr := range snapshot.PRs {
-			row := classify(pr, "", repo, now)
-			rows = append(rows, row)
+		if !st.complete {
+			// Don't prune from a partial list, and leave sync_state stale so the nag's gate stays shut.
+			sum.Truncated = append(sum.Truncated, st.full)
+			failed++
+			continue
 		}
-		var fetchError *string
-		if snapshot.Err != nil {
-			message := snapshot.Err.Error()
-			fetchError = &message
-		}
-		if err := s.store.ApplyRepoSnapshot(repo, rows, string(snapshot.Status), now, fetchError); err != nil {
-			return nil, fmt.Errorf("save snapshot %s: %w", repo, err)
-		}
-		for _, row := range rows {
-			// Track everyone who's authored or engaged on a PR we've seen
+		var openNumbers []int
+		for _, rec := range open {
+			pr := rec.node()
+			openNumbers = append(openNumbers, pr.Number)
+			row := classify(pr, "", st.full, stamp)
+			if err := s.store.UpsertPR(row); err != nil {
+				return nil, fmt.Errorf("upsert %s#%d: %w", st.full, pr.Number, err)
+			}
 			if row.Author != "" {
 				s.store.AddKnownAuthor(row.Author)
 			}
@@ -135,75 +128,43 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 					}
 				}
 			}
-		}
-		switch snapshot.Status {
-		case github.SnapshotComplete:
-			sum.Complete++
-		case github.SnapshotPartial:
-			sum.Partial++
-		case github.SnapshotUnavailable:
-			sum.Unavailable++
-		}
-
-		if verbose {
-			log.Printf("  %s: %s snapshot, %d observed PRs", repo, snapshot.Status, len(snapshot.PRs))
-		}
-	}
-
-	stored, err := s.store.ListPRs()
-	if err != nil {
-		return nil, fmt.Errorf("list saved PRs: %w", err)
-	}
-	for _, row := range stored {
-		sum.Total++
-		switch row.TriageBucket {
-		case "needs_review":
-			sum.NeedsReview++
-		case "author_court":
-			sum.AuthorCourt++
-		case "approved":
-			sum.Approved++
-		case "skipped":
-			sum.Skipped++
-		}
-	}
-
-	// Throughput: record merged PRs (cumulative, never pruned). Best-effort —
-	// a failure here must not break the open-PR sync.
-	if merged, err := s.gh.FetchMergedPRs(repos); err != nil {
-		log.Printf("fetch merged PRs: %v", err)
-	} else {
-		for repo, prs := range merged {
-			for _, m := range prs {
-				if m.Author == nil || m.Author.Login == "" || m.MergedAt == "" {
-					continue
-				}
-				if err := s.store.UpsertMergedPR(repo, m.Number, m.Author.Login, m.MergedAt); err != nil {
-					log.Printf("upsert merged %s#%d: %v", repo, m.Number, err)
-					continue
-				}
-				s.store.AddKnownAuthor(m.Author.Login)
+			sum.Total++
+			switch row.TriageBucket {
+			case "needs_review":
+				sum.NeedsReview++
+			case "author_court":
+				sum.AuthorCourt++
+			case "approved":
+				sum.Approved++
+			case "skipped":
+				sum.Skipped++
 			}
 		}
+		if err := s.store.PrunePRs(st.full, openNumbers); err != nil {
+			return nil, fmt.Errorf("prune %s: %w", st.full, err)
+		}
+		if err := s.store.SetSyncState(st.full, stamp); err != nil {
+			return nil, fmt.Errorf("sync state %s: %w", st.full, err)
+		}
+		if verbose {
+			log.Printf("  %s: %d open PRs", st.full, len(open))
+		}
 	}
+	if failed == len(repos) {
+		return nil, fmt.Errorf("fetch PRs: every repo failed")
+	}
+	if failed == 0 {
+		s.store.SetConfig(rebuildKey, "") // every repo rebuilt on top of the seed
+	}
+	sum.Requests = s.gt.Requests() - before
+	log.Printf("gitea sync: %d requests", sum.Requests)
 
 	// Jira enrichment (best-effort)
 	if s.jira != nil {
-		s.syncJira(now)
+		s.syncJira(stamp)
 	}
 
-	return sum, fetchErr
-}
-
-func (s *Syncer) markUnavailable(repos []string, attemptedAt string, cause error) error {
-	message := cause.Error()
-	var failures []error
-	for _, repo := range repos {
-		if err := s.store.ApplyRepoSnapshot(repo, nil, "unavailable", attemptedAt, &message); err != nil {
-			failures = append(failures, fmt.Errorf("mark %s unavailable: %w", repo, err))
-		}
-	}
-	return errors.Join(failures...)
+	return sum, nil
 }
 
 func (s *Syncer) syncJira(syncedAt string) {
@@ -252,6 +213,10 @@ func classify(pr github.PullRequestNode, viewer, repo, syncedAt string) *db.Pull
 			authorAvatar = &pr.Author.AvatarUrl
 		}
 	}
+	real, kind := resolveAuthor(pr.Author, pr.Body)
+	if kind == "bridge" {
+		author = real
+	}
 
 	row := &db.PullRequest{
 		Repo:         repo,
@@ -270,6 +235,10 @@ func classify(pr github.PullRequestNode, viewer, repo, syncedAt string) *db.Pull
 	}
 	if pr.HeadRefOid != "" {
 		row.HeadSHA = &pr.HeadRefOid
+	}
+	if raw, err := json.Marshal(buildFacts(pr, real, kind)); err == nil {
+		f := string(raw)
+		row.Facts = &f
 	}
 
 	// Ticket key
@@ -296,7 +265,7 @@ func classify(pr github.PullRequestNode, viewer, repo, syncedAt string) *db.Pull
 	// Approvers
 	var approvers []string
 	for _, r := range pr.LatestReviews.Nodes {
-		if r.Author != nil && r.State == "APPROVED" && r.Author.Login != author {
+		if r.State == "APPROVED" && reviewerActivity(r.Author, author, &pr) {
 			approvers = append(approvers, r.Author.Login)
 		}
 	}
@@ -310,13 +279,13 @@ func classify(pr github.PullRequestNode, viewer, repo, syncedAt string) *db.Pull
 	engagedSeen := map[string]bool{}
 	var engaged []string
 	for _, r := range pr.Reviews.Nodes {
-		if r.Author != nil && r.Author.Login != author && !isBot(r.Author.Login) && !engagedSeen[r.Author.Login] {
+		if reviewerActivity(r.Author, author, &pr) && !engagedSeen[r.Author.Login] {
 			engagedSeen[r.Author.Login] = true
 			engaged = append(engaged, r.Author.Login)
 		}
 	}
 	for _, c := range pr.Comments.Nodes {
-		if c.Author != nil && c.Author.Login != author && !isBot(c.Author.Login) && !engagedSeen[c.Author.Login] {
+		if reviewerActivity(c.Author, author, &pr) && !engagedSeen[c.Author.Login] {
 			engagedSeen[c.Author.Login] = true
 			engaged = append(engaged, c.Author.Login)
 		}
@@ -374,12 +343,12 @@ func triage(pr github.PullRequestNode, author, viewer string) (bucket, reason st
 	hasReviews := false
 	changesRequested := false
 	for _, r := range pr.Reviews.Nodes {
-		if r.Author != nil && r.Author.Login != author && !isBot(r.Author.Login) {
+		if reviewerActivity(r.Author, author, &pr) {
 			hasReviews = true
 		}
 	}
 	for _, r := range pr.LatestReviews.Nodes {
-		if r.Author != nil && r.Author.Login != author && r.State == "CHANGES_REQUESTED" {
+		if reviewerActivity(r.Author, author, &pr) && r.State == "CHANGES_REQUESTED" {
 			changesRequested = true
 		}
 	}
@@ -405,18 +374,17 @@ func triage(pr github.PullRequestNode, author, viewer string) (bucket, reason st
 func lastReviewerActivity(pr github.PullRequestNode, author string) string {
 	var latest string
 	for _, r := range pr.Reviews.Nodes {
-		if r.Author != nil && r.Author.Login != author && !isBot(r.Author.Login) && r.SubmittedAt > latest {
+		if reviewerActivity(r.Author, author, &pr) && r.SubmittedAt > latest {
 			latest = r.SubmittedAt
 		}
 	}
 	for _, c := range pr.Comments.Nodes {
-		if c.Author != nil && c.Author.Login != author && !isBot(c.Author.Login) && c.CreatedAt > latest {
+		if reviewerActivity(c.Author, author, &pr) && c.CreatedAt > latest {
 			latest = c.CreatedAt
 		}
 	}
 	return latest
 }
 
-func isBot(login string) bool {
-	return strings.HasSuffix(login, "[bot]")
-}
+// TicketKey is the Jira key in a PR title, the way the sync files PRs under tickets: first match, or "".
+func TicketKey(title string) string { return ticketRe.FindString(title) }

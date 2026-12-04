@@ -10,7 +10,6 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +17,8 @@ import (
 	"time"
 
 	"github.com/ehrlich-b/reviews/internal/db"
+	"github.com/ehrlich-b/reviews/internal/nag"
+	"github.com/ehrlich-b/reviews/internal/reviewsposted"
 	"github.com/ehrlich-b/reviews/internal/slack"
 	reviewsync "github.com/ehrlich-b/reviews/internal/sync"
 )
@@ -26,50 +27,91 @@ import (
 var templatesFS embed.FS
 
 type Server struct {
-	store      *db.Store
-	mux        *http.ServeMux
-	tmpl       *template.Template
-	syncer     *reviewsync.Syncer
-	prVerifier pullRequestVerifier
-	orgs       []string
+	store  *db.Store
+	mux    *http.ServeMux
+	tmpl   *template.Template
+	syncer *reviewsync.Syncer
+	orgs   []string
 
 	adminToken       string
-	slackClient      slackClient
-	nagEnabled       bool
-	nagDryRun        bool
+	slackClient      *slack.Client
+	dm               nag.Sender
+	nagSettings      nag.Settings
+	slackMappings    map[string]nag.Person
+	digestLeads      []string
+	approvedLane     []string
 	nagThresholdDays int
+	nagBoosts        []nag.Boost // NAG_BOOSTS; nil when unset or unreadable
+	nagBoostsErr     string      // why NAG_BOOSTS was set aside: routing goes on without boosts
+	policyRepos      []string
+	nagReread        func([]nag.Entry) (map[string]bool, error)
+	clock            func() time.Time // nil: time.Now; /me's handlers read it
 	jiraBaseURL      string
-	clock            func() time.Time
+	publicURL        string
+	risk             *riskTiers
+	posted           *postedGate           // nil: every open policy-repo PR is planned
+	reviewsReader    *reviewsposted.Reader // nil: NAG_REVIEWS_CHANNEL unset
+	teams            *teamChannelState     // nil: NAG_TEAM_CHANNELS unset
 
 	syncMu           gosync.Mutex
 	lastSyncComplete time.Time
+	fullSyncOK       time.Time // last sync that succeeded since process start
 	syncPending      bool
 	syncRunning      bool
+
+	nagMu   gosync.Mutex
+	nagLast nagStatus
+
+	slaPlanMu gosync.Mutex // the SLA split's plan, cached a minute (metrics_nagsent.go)
+	slaPlan   *slaPlanState
+
+	nagPageMu   gosync.Mutex
+	nagPageAt   time.Time
+	nagPageHTML []byte
 
 	slackCacheMu gosync.RWMutex
 	slackCache   []slack.SlackUser
 }
 
-type pullRequestVerifier interface {
-	IsPullRequestOpen(repo string, number int) (bool, error)
-}
-
-type slackClient interface {
-	SendDM(userID, text string) error
-	ListUsers() ([]slack.SlackUser, error)
-}
-
 type Config struct {
 	AdminToken       string
 	SlackClient      *slack.Client
-	NagEnabled       bool
-	NagDryRun        bool
+	Nag              nag.Settings
 	NagThresholdDays int
+	NagBoosts        string   // NAG_BOOSTS, raw: read by New, which fails closed to no boosts
+	PolicyRepos      []string // repos the nag plans for (NAG_POLICY_REPOS); empty plans for none
 	JiraBaseURL      string
+	PublicURL        string // base for links in DMs
+	RiskTiersPath    string // the risk-tier file (RISK_TIERS_PATH); empty hides the risk badges
+	// SlackMappings (SLACK_MAPPINGS) are site configuration: GitHub login -> Slack identity. They win over a
+	// mapping of the same login stored through the admin API.
+	SlackMappings map[string]nag.Person
+	DigestLeads   []string // DIGEST_LEADS: who the Monday digest would go to (GitHub logins)
+	// ApprovedLane (APPROVED_LANE_REPOS) are repos where merging without review is the approved process.
+	ApprovedLane []string
+	// PostedFile (NAG_REVIEWS_POSTED_FILE) lists the PRs posted in #reviews, with when; PostedSince
+	// (NAG_REVIEWS_SINCE) is the start date. With a file, only PRs posted on or after it are planned, and an
+	// unreadable file plans nothing. Empty: every open policy-repo PR is planned, as before.
+	PostedFile  string
+	PostedSince time.Time
+	// ReviewsChannel (NAG_REVIEWS_CHANNEL) is the review channel's Slack ID. Set, the service reads it every
+	// readerInterval with SLACK_BOT_TOKEN (channels:history) into reviews_posted, and the gate trusts that table
+	// only while the reader's last complete read is under 30 minutes old.
+	ReviewsChannel string
+	// TeamChannels (NAG_TEAM_CHANNELS) are the teams' own review channels, each read like ReviewsChannel into
+	// team_posted from TeamChannelsSince (NAG_TEAM_CHANNELS_SINCE): a PR posted there and not in #reviews is that
+	// team's rotation PR.
+	TeamChannels      []nag.TeamChannel
+	TeamChannelsSince time.Time
 }
 
+// readerInterval is how often the #reviews reader reads the channel.
+var readerInterval = 5 * time.Minute
+
 func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) *Server {
+	risk := &riskTiers{path: cfg.RiskTiersPath}
 	funcMap := template.FuncMap{
+		"risk":       risk.tier,
 		"reltime":    reltime,
 		"shortRepo":  shortRepo,
 		"ciClass":    ciClass,
@@ -115,18 +157,55 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		syncer:           syncer,
 		orgs:             orgs,
 		adminToken:       cfg.AdminToken,
-		nagEnabled:       cfg.NagEnabled,
-		nagDryRun:        cfg.NagDryRun,
+		slackClient:      cfg.SlackClient,
+		nagSettings:      cfg.Nag,
+		slackMappings:    cfg.SlackMappings,
+		digestLeads:      cfg.DigestLeads,
+		approvedLane:     cfg.ApprovedLane,
 		nagThresholdDays: cfg.NagThresholdDays,
+		policyRepos:      cfg.PolicyRepos,
 		jiraBaseURL:      cfg.JiraBaseURL,
+		publicURL:        cfg.PublicURL,
+		risk:             risk,
+	}
+	if cfg.PostedFile != "" || !cfg.PostedSince.IsZero() || cfg.ReviewsChannel != "" {
+		// A start date with no source is a gate with nothing in it: load fails and nothing is planned.
+		s.posted = &postedGate{path: cfg.PostedFile, since: cfg.PostedSince, store: store}
+		if cfg.ReviewsChannel != "" {
+			r := &reviewsposted.Reader{Store: store, Channel: cfg.ReviewsChannel, Since: cfg.PostedSince, Orgs: orgs}
+			if cfg.SlackClient != nil {
+				r.Client = cfg.SlackClient // never a typed nil: no token must read as no client
+			}
+			s.posted.reader, s.reviewsReader = r, r
+			go r.Loop(readerInterval) // its own ticker: a Slack failure never holds up sync, nor sync the reader
+		}
+	}
+	if len(cfg.TeamChannels) > 0 {
+		var client reviewsposted.History
+		if cfg.SlackClient != nil {
+			client = cfg.SlackClient // never a typed nil: no token must read as no client
+		}
+		s.startTeamReaders(cfg.TeamChannels, cfg.TeamChannelsSince, client, true)
 	}
 	if cfg.SlackClient != nil {
-		s.slackClient = cfg.SlackClient
+		s.dm = cfg.SlackClient
 	}
+	if syncer != nil {
+		s.nagReread = s.rereadFrom(syncer.Reread)
+	}
+	if len(s.policyRepos) == 0 {
+		log.Printf("nag: NAG_POLICY_REPOS is empty; the nag plans for no repo")
+	}
+	if syncer != nil {
+		syncer.SetHistoryRepos(s.policyRepos) // the router only needs the policy repos' history
+	}
+	if s.nagThresholdDays <= 0 {
+		s.nagThresholdDays = 7
+	}
+	s.setBoosts(cfg.NagBoosts)
 	s.routes()
 
 	if syncer != nil {
-		s.prVerifier = syncer
 		s.syncRunning = true
 		go func() {
 			log.Printf("running initial sync...")
@@ -135,7 +214,7 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		}()
 	}
 
-	if s.nagEnabled {
+	if s.nagSettings.Mode != nag.Off {
 		go s.nagLoop()
 	}
 
@@ -221,14 +300,20 @@ func (s *Server) requestSync() string {
 
 func (s *Server) runSync() {
 	for {
-		if sum, err := s.syncer.Run(false, s.orgs); err != nil {
+		sum, err := s.syncer.Run(false, s.orgs)
+		if err != nil {
 			log.Printf("sync: %v", err)
 		} else {
-			log.Printf("sync: %d cached PRs across %d repos (%d complete, %d partial, %d unavailable)", sum.Total, sum.Repos, sum.Complete, sum.Partial, sum.Unavailable)
+			log.Printf("sync: %d PRs across %d repos", sum.Total, sum.Repos)
 		}
 
 		s.syncMu.Lock()
 		s.lastSyncComplete = time.Now()
+		if err == nil && !s.truncatesPolicy(sum.Truncated) {
+			s.fullSyncOK = s.lastSyncComplete
+		} else {
+			s.fullSyncOK = time.Time{} // a failed or partial sync shuts the gate until the next full one
+		}
 		if !s.syncPending {
 			s.syncRunning = false
 			s.syncMu.Unlock()
@@ -258,6 +343,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /", s.handleIndex)
 	s.mux.HandleFunc("GET /metrics", s.handleMetrics)
+	s.mux.HandleFunc("GET /nag", s.handleNagPage) // public, like "/". Admin only: s.adminAuth(s.handleNagPage)
 	s.mux.HandleFunc("POST /api/sync", s.handleSync)
 	s.mux.HandleFunc("GET /api/sync/status", s.handleSyncStatus)
 
@@ -273,11 +359,34 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/admin/slack/mappings", s.adminAuth(s.handleAdminSlackMappings))
 	s.mux.HandleFunc("GET /api/admin/slack/users", s.adminAuth(s.handleAdminSlackUsers))
 	s.mux.HandleFunc("GET /api/admin/github/users", s.adminAuth(s.handleAdminGithubUsers))
+	s.mux.HandleFunc("GET /admin/nag-plan", s.adminAuth(s.handleNagPlan))
+	s.mux.HandleFunc("GET /admin/review-load", s.adminAuth(s.handleReviewLoad))
+	s.mux.HandleFunc("GET /admin/digest", s.adminAuth(s.handleDigest))
+	s.mux.HandleFunc("POST /api/admin/nag", s.adminAuth(s.handleAdminNag))
+	s.mux.HandleFunc("POST /api/admin/nag/away", s.adminAuth(s.handleAdminNagAway))
+	s.mux.HandleFunc("POST /api/admin/nag/ack", s.adminAuth(s.handleAdminNagAck))
+	s.mux.HandleFunc("GET /me", s.handleMe) // read-only without the DM's signed link; its buttons need the link
+	s.mux.HandleFunc("POST /me/decline", s.handleMeDecline)
+	s.mux.HandleFunc("POST /me/undo", s.handleMeUndo)
+	s.mux.HandleFunc("POST /me/ack", s.handleMeAck)
+	s.mux.HandleFunc("POST /me/unack", s.handleMeUnack)
+	s.mux.HandleFunc("POST /me/silence", s.handleMeSilence)
+	s.mux.HandleFunc("POST /me/unsilence", s.handleMeUnsilence)
+	s.mux.HandleFunc("POST /me/away", s.handleMeAway)
+	s.mux.HandleFunc("POST /me/back", s.handleMeBack)
+	s.mux.HandleFunc("POST /me/awaycancel", s.handleMeAwayCancel)
+	s.mux.HandleFunc("POST /me/ask", s.handleMeAsk)
+	s.mux.HandleFunc("POST /me/unask", s.handleMeUnask)
+	s.mux.HandleFunc("GET /admin/me-link", s.adminAuth(s.handleAdminMeLink))
+	s.mux.HandleFunc("GET /nag/notme", s.handleNagOptOut)
+	s.mux.HandleFunc("POST /nag/notme", s.handleNagOptOut)
+	s.mux.HandleFunc("GET /nag/mute", s.handleNagOptOut)
+	s.mux.HandleFunc("POST /nag/mute", s.handleNagOptOut)
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	if s.syncer == nil {
-		http.Error(w, "sync not configured (no GITHUB_TOKEN)", 503)
+		http.Error(w, "sync not configured (no GITEA_URL or GITEA_TOKEN)", 503)
 		return
 	}
 	status := s.requestSync()
@@ -408,6 +517,7 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		SlackMappings  []db.SlackMapping
 		Uncategorized  []db.UncategorizedAuthor
 		HasSlackClient bool
+		NagMode        string
 	}
 	data := adminData{
 		Authed:         true,
@@ -416,6 +526,7 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		SlackMappings:  slackMappings,
 		Uncategorized:  uncategorized,
 		HasSlackClient: s.slackClient != nil,
+		NagMode:        nagModeLabel(s),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -569,191 +680,6 @@ func (s *Server) handleAdminGithubUsers(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(users)
 }
 
-// Nag system
-
-func (s *Server) nagLoop() {
-	log.Printf("nag goroutine started (dry_run=%v, slack_configured=%v)", s.nagDryRun, s.slackClient != nil)
-	ticker := time.NewTicker(5 * time.Minute)
-	defer ticker.Stop()
-
-	s.runNag()
-	for range ticker.C {
-		s.runNag()
-	}
-}
-
-func (s *Server) now() time.Time {
-	if s.clock != nil {
-		return s.clock()
-	}
-	return time.Now()
-}
-
-func (s *Server) runNag() {
-	dryRun := s.nagDryRun || s.slackClient == nil
-	runAt := s.now()
-
-	prs, err := s.store.ListPRs()
-	if err != nil {
-		log.Printf("nag: list PRs: %v", err)
-		return
-	}
-
-	mappings, err := s.store.ListSlackMappings()
-	if err != nil {
-		log.Printf("nag: list slack mappings: %v", err)
-		return
-	}
-	if len(mappings) == 0 {
-		return
-	}
-
-	mappingByUser := map[string]db.SlackMapping{}
-	for _, m := range mappings {
-		mappingByUser[m.GithubUsername] = m
-	}
-
-	// Group open PRs by author, skip PRs younger than threshold
-	threshold := time.Duration(s.nagThresholdDays) * 24 * time.Hour
-	authorPRs := map[string][]*db.PullRequest{}
-	for _, pr := range prs {
-		if pr.Draft || pr.CreatedAt == "" {
-			continue
-		}
-		created, err := time.Parse(time.RFC3339, pr.CreatedAt)
-		if err != nil || runAt.Sub(created) < threshold {
-			continue
-		}
-		authorPRs[pr.Author] = append(authorPRs[pr.Author], pr)
-	}
-
-	if len(authorPRs) == 0 {
-		return
-	}
-	if s.prVerifier == nil {
-		log.Printf("nag: no pull request verifier configured")
-		return
-	}
-
-	type nagTarget struct {
-		author   string
-		mapping  db.SlackMapping
-		filtered []*db.PullRequest
-	}
-	var targets []nagTarget
-	for author, prList := range authorPRs {
-		mapping, ok := mappingByUser[author]
-		if !ok {
-			continue
-		}
-
-		// Must be 1pm-5pm in their local timezone
-		loc, err := time.LoadLocation(mapping.Timezone)
-		if err != nil {
-			log.Printf("nag: bad timezone %q for %s: %v", mapping.Timezone, author, err)
-			continue
-		}
-		now := runAt.In(loc)
-		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
-			continue
-		}
-		if now.Hour() < 13 || now.Hour() > 16 {
-			continue
-		}
-
-		// Check if already nagged today (per-author, not per-PR)
-		authorKey := "author:" + author
-		today := now.Format("2006-01-02")
-		lastNag, err := s.store.GetLastNag(authorKey)
-		if err != nil {
-			log.Printf("nag: get last nag for %s: %v", author, err)
-			continue
-		}
-		if lastNag != "" {
-			nagTime, err := time.Parse(time.RFC3339, lastNag)
-			if err == nil && nagTime.In(loc).Format("2006-01-02") == today {
-				continue
-			}
-		}
-
-		// Filter BLOCKED PRs: only include if last nag was 7+ days ago
-		var nagAge time.Duration
-		if lastNag != "" {
-			if t, err := time.Parse(time.RFC3339, lastNag); err == nil {
-				nagAge = runAt.Sub(t)
-			}
-		}
-		var filtered []*db.PullRequest
-		for _, pr := range prList {
-			if strings.HasPrefix(pr.Title, "BLOCKED") && nagAge > 0 && nagAge < 7*24*time.Hour {
-				continue
-			}
-			filtered = append(filtered, pr)
-		}
-		if len(filtered) == 0 {
-			continue
-		}
-		targets = append(targets, nagTarget{author: author, mapping: mapping, filtered: filtered})
-	}
-
-	nagCount := 0
-	for _, target := range targets {
-		var openPRs []*db.PullRequest
-		for _, pr := range target.filtered {
-			open, err := s.prVerifier.IsPullRequestOpen(pr.Repo, pr.Number)
-			if err != nil {
-				log.Printf("nag: verify %s#%d: %v", pr.Repo, pr.Number, err)
-				return
-			}
-			if open {
-				openPRs = append(openPRs, pr)
-			}
-		}
-		if len(openPRs) == 0 {
-			continue
-		}
-		target.filtered = openPRs
-		// Build message
-		var lines []string
-		lines = append(lines, fmt.Sprintf("You have %d PRs open for more than %d days:", len(target.filtered), s.nagThresholdDays))
-		for _, pr := range target.filtered {
-			line := fmt.Sprintf("  - %s#%d: %s (%s)", shortRepo(pr.Repo), pr.Number, pr.Title, pr.URL)
-			if pr.CreatedAt != "" {
-				if created, err := time.Parse(time.RFC3339, pr.CreatedAt); err == nil {
-					days := int(runAt.Sub(created).Hours() / 24)
-					if days >= s.nagThresholdDays*2 {
-						line += fmt.Sprintf(" (open for %d days)", days)
-					}
-				}
-			}
-			lines = append(lines, line)
-		}
-		msg := strings.Join(lines, "\n")
-
-		// Record BEFORE sending — if Slack fails we skip for the day rather than risk turbo-blasting
-		naggedAt := runAt.UTC().Format(time.RFC3339)
-		if err := s.store.SetLastNag("author:"+target.author, naggedAt); err != nil {
-			log.Printf("nag: record reminder for %s: %v", target.author, err)
-			continue
-		}
-
-		if dryRun {
-			log.Printf("nag [dry-run] would DM %s (%s): %s", target.author, target.mapping.Timezone, msg)
-		} else {
-			if err := s.slackClient.SendDM(target.mapping.SlackUserID, msg); err != nil {
-				log.Printf("nag: send DM to %s failed (will retry tomorrow): %v", target.author, err)
-				continue
-			}
-			log.Printf("nag: sent DM to %s (%d PRs)", target.author, len(target.filtered))
-		}
-		nagCount++
-	}
-
-	if nagCount > 0 || os.Getenv("NAG_VERBOSE") == "true" {
-		log.Printf("nag: processed %d authors", nagCount)
-	}
-}
-
 type ticketGroup struct {
 	TicketKey       string
 	PRs             []*db.PullRequest
@@ -801,8 +727,6 @@ type dashboardData struct {
 	Teams             []teamInfo
 	AuthorTeams       map[string][]string
 	JiraBaseURL       string
-	SnapshotWarnings  []db.RepoSnapshot
-	StalePRs          int
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -814,21 +738,6 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	prs, err := s.store.ListPRs()
 	if err != nil {
 		log.Printf("list PRs: %v", err)
-		http.Error(w, "internal error", 500)
-		return
-	}
-	freshness, err := s.store.ReviewStaleness()
-	if err != nil {
-		log.Printf("review freshness: %v", err)
-		http.Error(w, "internal error", 500)
-		return
-	}
-	for _, pr := range prs {
-		pr.ReviewFreshness = freshness[fmt.Sprintf("%s#%d", pr.Repo, pr.Number)]
-	}
-	snapshots, err := s.store.ListRepoSnapshots()
-	if err != nil {
-		log.Printf("list repo snapshots: %v", err)
 		http.Error(w, "internal error", 500)
 		return
 	}
@@ -858,11 +767,6 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := buildDashboard(viewer, prs, repoCount, prCount, lastSync, teams, memberships, s.jiraBaseURL, jiraIssues)
-	for _, snapshot := range snapshots {
-		if snapshot.Status != "complete" {
-			data.SnapshotWarnings = append(data.SnapshotWarnings, snapshot)
-		}
-	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.tmpl.ExecuteTemplate(w, "base", data); err != nil {
@@ -895,9 +799,6 @@ func buildDashboard(viewer string, prs []*db.PullRequest, repoCount, prCount int
 	var needsReview []*db.PullRequest
 	var authorsCourt []*db.PullRequest
 	for _, pr := range prs {
-		if pr.SnapshotStale {
-			data.StalePRs++
-		}
 		if viewer != "" && pr.Author == viewer {
 			data.YourPRsCount++
 			switch {

@@ -11,6 +11,7 @@ type SlackUser struct {
 	ID          string
 	DisplayName string
 	RealName    string
+	TZ          string // IANA zone from the user's Slack profile
 }
 
 type Client struct {
@@ -26,14 +27,8 @@ func NewClient(token string) *Client {
 }
 
 func (c *Client) SendDM(userID, text string) error {
-	body, err := json.Marshal(struct {
-		Channel string `json:"channel"`
-		Text    string `json:"text"`
-	}{userID, text})
-	if err != nil {
-		return fmt.Errorf("slack request: %w", err)
-	}
-	req, err := http.NewRequest("POST", "https://slack.com/api/chat.postMessage", strings.NewReader(string(body)))
+	body := fmt.Sprintf(`{"channel":%q,"text":%q}`, userID, text)
+	req, err := http.NewRequest("POST", "https://slack.com/api/chat.postMessage", strings.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("slack request: %w", err)
 	}
@@ -80,8 +75,9 @@ func (c *Client) ListUsers() ([]SlackUser, error) {
 				DisplayName string `json:"display_name"`
 				RealName    string `json:"real_name"`
 			} `json:"profile"`
-			Deleted bool `json:"deleted"`
-			IsBot   bool `json:"is_bot"`
+			TZ      string `json:"tz"`
+			Deleted bool   `json:"deleted"`
+			IsBot   bool   `json:"is_bot"`
 		} `json:"members"`
 		Error string `json:"error"`
 	}
@@ -101,6 +97,7 @@ func (c *Client) ListUsers() ([]SlackUser, error) {
 			ID:          m.ID,
 			DisplayName: m.Profile.DisplayName,
 			RealName:    m.Profile.RealName,
+			TZ:          m.TZ,
 		})
 	}
 	return users, nil

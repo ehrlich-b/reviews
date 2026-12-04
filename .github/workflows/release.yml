@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: GOOS=linux GOARCH=amd64 go build -o reviews-linux-amd64 ./cmd/reviews
+      - run: GOOS=linux GOARCH=amd64 go build -trimpath -o reviews-linux-amd64 ./cmd/reviews
       - uses: softprops/action-gh-release@v2
         with:
           files: reviews-linux-amd64

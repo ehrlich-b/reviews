@@ -12,13 +12,13 @@ import (
 const unassignedTeam = "_unassigned"
 
 type teamMetrics struct {
-	count        int
-	byBucket     map[string]int
-	additions    int
-	deletions    int
-	oldestAge    time.Duration
-	ageSum       time.Duration
-	ageSamples   int
+	count      int
+	byBucket   map[string]int
+	additions  int
+	deletions  int
+	oldestAge  time.Duration
+	ageSum     time.Duration
+	ageSamples int
 }
 
 func newTeamMetrics() *teamMetrics {
@@ -181,6 +181,51 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(&b, "reviews_merged_prs_total{team=%q} %d\n", escapeLabel(name), mergedByTeam[name])
 	}
 
+	// Merges in the last 1, 7 and 30 days by merge time, as gauges. increase() over the counter reads high for any
+	// range that holds a jump in it (such as when the Gitea sync first stored the mirror's merges).
+	emitGauge(&b, "reviews_merged_recent_prs", "PRs merged in the last N days (by GitHub's merge time), attributed to the author's team(s)")
+	recent, teamSet := map[int]map[string]int{}, map[string]bool{}
+	for _, name := range teamNames {
+		teamSet[name] = true
+	}
+	for _, days := range []int{1, 7, 30} {
+		byAuthor, err := s.store.MergedCountsByAuthorSince(now.AddDate(0, 0, -days).UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
+		if err != nil {
+			log.Printf("metrics: merged recent: %v", err)
+			recent = nil
+			break
+		}
+		recent[days] = map[string]int{}
+		for author, n := range byAuthor {
+			prTeams := authorTeams[author]
+			if len(prTeams) == 0 {
+				prTeams = []string{unassignedTeam}
+			}
+			for _, team := range prTeams {
+				recent[days][team] += n
+				teamSet[team] = true
+			}
+		}
+	}
+	if recent != nil {
+		for _, days := range []int{1, 7, 30} {
+			for _, name := range sortedKeys(teamSet) {
+				fmt.Fprintf(&b, "reviews_merged_recent_prs{team=%q,days=\"%d\"} %d\n", escapeLabel(name), days, recent[days][name])
+			}
+		}
+	}
+
+	// New series. A failure here is logged and leaves the existing series intact.
+	if err := s.writeReviewMetrics(&b, prs, now); err != nil {
+		log.Printf("metrics: review metrics: %v", err)
+	}
+	if err := s.writeStatsMetrics(&b, now); err != nil {
+		log.Printf("metrics: review-load metrics: %v", err)
+	}
+	if err := s.writeMissMetrics(&b, now); err != nil {
+		log.Printf("metrics: nag miss metrics: %v", err)
+	}
+
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
 }
@@ -202,4 +247,3 @@ func escapeLabel(v string) string {
 	v = strings.ReplaceAll(v, "\n", `\n`)
 	return v
 }
-

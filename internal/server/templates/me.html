@@ -1,0 +1,172 @@
+{{define "me"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reviews · {{.Login}}</title>
+<script>(function(){try{var t=localStorage.getItem('reviews-theme');if(t&&t!=='auto')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+:root{--bg:#0d1117;--bg-surface:#161b22;--bg-card:#1c2128;--bg-hover:#1f252d;--text:#e6edf3;--text-secondary:#b1bac4;--text-muted:#8b949e;--text-dim:#6e7681;--green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--purple:#bc8cff;--border:#30363d;--border-subtle:#21262d}
+[data-theme="light"]{--bg:#f6f8fa;--bg-surface:#fff;--bg-card:#f6f8fa;--bg-hover:#eef1f4;--text:#1f2328;--text-secondary:#424a53;--text-muted:#656d76;--text-dim:#8b949e;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--blue:#0969da;--purple:#8250df;--border:#d0d7de;--border-subtle:#e1e4e8}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f6f8fa;--bg-surface:#fff;--bg-card:#f6f8fa;--bg-hover:#eef1f4;--text:#1f2328;--text-secondary:#424a53;--text-muted:#656d76;--text-dim:#8b949e;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--blue:#0969da;--purple:#8250df;--border:#d0d7de;--border-subtle:#e1e4e8}}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased;font-size:14px}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg-surface)}
+.header h1{font-size:16px;font-weight:600}.header h1 a{color:var(--text)}
+.header .nav{font-size:12px;color:var(--text-muted)}
+main{max-width:860px;margin:0 auto;padding:16px}
+.section{margin-bottom:24px}
+.section-header{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.section-header .count{font-weight:400;color:var(--text-dim);text-transform:none;letter-spacing:0}
+.note{font-size:12px;color:var(--text-muted);margin-bottom:10px}
+.flash{border:1px solid var(--green);color:var(--text);background:var(--bg-surface);border-radius:6px;padding:8px 12px;margin-bottom:16px}
+.flash.bad{border-color:var(--red)}
+.batch{border:1px solid var(--border);background:var(--bg-surface);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.batch .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.batch .label{font-weight:600}
+.tag{font-size:11px;border:1px solid var(--border);border-radius:10px;padding:0 7px;color:var(--text-secondary);white-space:nowrap}
+.tag.high{border-color:var(--red);color:var(--red)}.tag.re{border-color:var(--purple);color:var(--purple)}
+.tag.mine{border-color:var(--green);color:var(--green)}.tag.moved{border-color:var(--yellow);color:var(--yellow)}
+.prs{list-style:none;margin:6px 0 0}
+.prs li{position:relative;padding:2px 0;overflow-wrap:anywhere}
+.prs.multi li{padding-right:112px}
+.prs .t{color:var(--text-secondary)}
+.meta{font-size:12px;color:var(--text-muted);margin-top:4px}
+.passedby{font-size:12px;color:var(--text-secondary);margin-top:4px;overflow-wrap:anywhere}
+.dim{color:var(--text-dim)}
+/* Controls: one height, radius and font size for buttons, inputs and the summaries styled as buttons. */
+button,.btn,input[type=text],input[type=date]{font:inherit;font-size:13px;height:32px;line-height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--border);color:var(--text);vertical-align:middle}
+button,.btn{background:var(--bg-card);cursor:pointer;white-space:nowrap}
+button:hover,.btn:hover{background:var(--bg-hover)}
+input[type=text],input[type=date]{background:var(--bg);padding:0 8px;min-width:0}
+input[type=text]{width:220px}
+input::placeholder{color:var(--text-dim)}
+button.link{border:none;background:none;color:var(--blue);padding:0 4px}
+button.link:hover{background:none;text-decoration:underline}
+.act{margin:0}
+form.act{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;vertical-align:middle}
+/* One action row per card, and per PR when "just this PR" is open. */
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.batch>.acts{margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";display:inline-block;width:5px;height:5px;margin-left:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.7}
+details[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
+summary.btn{display:inline-flex;align-items:center}
+details.dd[open]{flex-basis:100%}
+details.dd[open]>summary.btn{background:var(--bg-hover);border-color:var(--text-dim)}
+details.dd>form.act{display:flex;margin-top:8px}
+@supports selector(::details-content){details.dd[open]{display:flex;flex-wrap:wrap;align-items:center;gap:8px}details.dd>form.act{margin-top:0}}
+form.why label,form.ask>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.askwho{display:contents}
+.askwho input{width:180px}
+/* "just this PR": a small muted disclosure at the right of a PR row; opened, compact controls under the row. */
+details.pra{font-size:12px}
+details.pra>summary{position:absolute;right:0;top:2px;color:var(--text-muted);line-height:21px}
+details.pra>summary:hover,details.pra[open]>summary{color:var(--text)}
+details.pra>.acts{margin:4px 0 8px 12px;padding-left:12px;border-left:2px solid var(--border-subtle);gap:6px}
+details.pra button,details.pra .btn,details.pra input[type=text]{height:28px;line-height:26px;font-size:12px;padding:0 10px}
+details.pra input[type=text]{padding:0 8px;width:180px}
+details.pra .askwho input{width:150px}
+details.pra details.dd[open],details.pra form.act{gap:6px}
+/* Author rows: title left, Silence or Undo right on the same line. */
+.author{display:flex;align-items:center;gap:6px 12px}
+.author .what{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.author form.act{flex:none}
+/* Away: label, two dates and Save on one row; each range above it with its Cancel. */
+.range,.away{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.range .meta{margin:0;font-size:13px}
+.away label{color:var(--text-muted);font-size:13px}
+.inl{margin-left:8px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);text-align:left;padding:4px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--border-subtle);vertical-align:top}td:first-child{white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:"SF Mono","Fira Code",monospace;font-size:12px}
+@media (max-width:600px){.header{padding:10px 12px}main{padding:12px}.prs.multi li{padding-right:0}details.pra>summary{position:static;display:inline-block;margin-top:2px}.author{display:block}.author form.act{display:flex;margin-top:6px}input[type=text]{flex:1 1 160px}}
+</style>
+</head>
+<body>
+<div class="header"><h1><a href="/">reviews</a> · {{.Login}}</h1><span class="nav">{{.AsOf}}</span></div>
+<main>
+{{if .Flash}}<div class="flash{{if .FlashBad}} bad{{end}}">{{.Flash}}</div>{{end}}
+{{if .Note}}<p class="note">{{.Note}}</p>{{end}}
+{{if .Err}}<p class="note">{{.Err}}</p>{{end}}
+<div class="section" id="away">
+ {{range .Ranges}}<div class="range"><span class="meta">Away {{if .Current}}until {{.To}}{{else}}{{.From}} to {{.To}}{{end}}</span>
+ {{if .CancelSig}}{{if .Current}}<form class="act inl" method="post" action="/me/back"><input type="hidden" name="user" value="{{$.User}}"><input type="hidden" name="sig" value="{{$.Sig}}"><input type="hidden" name="what" value="away"><input type="hidden" name="bsig" value="{{.CancelSig}}"><button>Cancel</button></form>{{else}}<form class="act inl" method="post" action="/me/awaycancel"><input type="hidden" name="user" value="{{$.User}}"><input type="hidden" name="sig" value="{{$.Sig}}"><input type="hidden" name="start" value="{{.Target}}"><input type="hidden" name="bsig" value="{{.CancelSig}}"><button>Cancel</button></form>{{end}}{{end}}</div>{{end}}
+ {{if .AwaySig}}<form class="act away" method="post" action="/me/away"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="what" value="away"><input type="hidden" name="bsig" value="{{.AwaySig}}"><label for="away-from">I'm away from</label><input type="date" id="away-from" name="from" min="{{.AwayMin}}" max="{{.AwayMax}}" value="{{.AwayMin}}" required><label for="away-until">to</label><input type="date" id="away-until" name="until" min="{{.AwayMin}}" max="{{.AwayLastMax}}" required><button>Save</button></form>{{end}}
+</div>
+<div class="section">
+ <div class="section-header">Reviews assigned to you today: <span class="count">{{.TodayCount}}</span></div>
+ {{range .Today}}{{template "mebatch" .}}{{else}}<p class="dim">None</p>{{end}}
+</div>
+<div class="section">
+ <div class="section-header">Reviews assigned to you from previous days: <span class="count">{{.PreviousCount}}</span></div>
+ {{range .Previous}}{{template "mebatch" .}}{{else}}<p class="dim">None</p>{{end}}
+</div>
+{{if .Passed}}<div class="section">
+ <div class="section-header">Passed on <span class="count">{{len .Passed}}</span></div>
+ {{range .Passed}}{{template "mebatch" .}}{{end}}
+</div>{{end}}
+{{if .Asked}}<div class="section" id="asked">
+ <div class="section-header">You asked <span class="count">{{len .Asked}}</span></div>
+ {{range .Asked}}<div class="batch"><span class="label">{{.Askee}}</span> · {{.Batch}}: {{.PRs}} <span class="dim">since {{.Since}}</span>
+ {{if .CancelSig}}<form class="act inl" method="post" action="/me/unask"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="target" value="{{.Target}}"><input type="hidden" name="bsig" value="{{.CancelSig}}"><button>Cancel</button></form>{{end}}</div>{{end}}
+</div>{{end}}
+<div class="section">
+ <div class="section-header">Your PRs open more than {{.OpenDays}} days <span class="count">{{len .Authors}}</span></div>
+ {{range .Authors}}<div class="batch author" id="a-{{.Anchor}}"><span class="what"><a href="{{.URL}}">{{.Name}}</a> <span class="t">{{.Title}}</span>{{if .Open}} <span class="dim">(open {{.Open}})</span>{{end}}{{if .Silenced}} <span class="tag">silenced</span>{{end}}</span>
+ {{if .SilenceSig}}<form class="act" method="post" action="/me/silence"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="pr" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.SilenceSig}}"><button>Silence</button></form>{{end}}
+ {{if .UnsilenceSig}}<form class="act" method="post" action="/me/unsilence"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="pr" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.UnsilenceSig}}"><button>Undo</button></form>{{end}}</div>{{else}}<p class="dim">None</p>{{end}}
+</div>
+<div class="section">
+ <div class="section-header">Your review digests</div>
+ <div class="scroll"><table>
+  <thead><tr><th></th><th class="n">routed</th><th class="n">acted</th><th class="n">missed</th><th class="n">acked</th><th class="n">declined</th><th class="n">resolved</th><th class="n">miss rate</th><th class="n">median to act</th></tr></thead>
+  <tbody>
+  <tr><td>7 days</td><td class="n">{{.D7.Routed}}</td><td class="n">{{.D7.Acted}}</td><td class="n">{{.D7.Missed}}</td><td class="n">{{.D7.Acked}}</td><td class="n">{{.D7.Declined}}</td><td class="n">{{.D7.Resolved}}</td><td class="n">{{.D7.Rate}}</td><td class="n">{{.D7.Median}}</td></tr>
+  <tr><td>28 days</td><td class="n">{{.D28.Routed}}</td><td class="n">{{.D28.Acted}}</td><td class="n">{{.D28.Missed}}</td><td class="n">{{.D28.Acked}}</td><td class="n">{{.D28.Declined}}</td><td class="n">{{.D28.Resolved}}</td><td class="n">{{.D28.Rate}}</td><td class="n">{{.D28.Median}}</td></tr>
+  </tbody></table></div>
+</div>
+</main>
+<script>
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button.addwho');if(!b)return;var box=b.form.querySelector('.askwho');var first=box.querySelector('input');var n=first.cloneNode(false);n.value='';n.removeAttribute('id');n.removeAttribute('required');box.appendChild(n);n.focus();});
+</script>
+</body>
+</html>{{end}}
+{{define "mebatch"}}<div class="batch" id="b-{{.Anchor}}">
+ <div class="top"><span class="label">{{if .Label}}{{.Label}}{{else if eq (len .PRs) 1}}{{(index .PRs 0).Name}}{{else}}No ticket{{end}}</span>
+ <span class="tag">{{.Size}} · {{.Lines}} lines</span>
+ {{if .Tag}}<span class="tag">{{.Tag}}</span>{{end}}
+ <span class="tag{{if eq .Tier "high"}} high{{end}}">tier {{.Tier}}</span>
+ {{if .Updated}}<span class="tag re">updated after your requested changes</span>{{end}}
+ {{if .UpdatedReview}}<span class="tag re">updated after your review</span>{{end}}
+ {{range .Asked}}<span class="tag re">asked by {{.}}</span>{{end}}
+ {{if .AckedOn}}<span class="tag mine">you said you'll review this · {{.AckedOn}}</span>{{end}}
+ {{if .Status}}<span class="tag {{if eq .Status "still yours"}}mine{{else}}moved{{end}}">{{.Status}}</span>{{end}}
+ {{if .Pending}}<span class="tag mine">in your next digest</span>{{end}}</div>
+ <ul class="prs{{if gt (len .Rows) 1}} multi{{end}}">{{range .Rows}}<li id="p-{{.Anchor}}"><a href="{{.URL}}">{{.Name}}</a> <span class="t">{{.Title}}</span>{{if .ShowAcked}} <span class="tag mine">you'll review this</span>{{end}}{{if .Rerouted}} <span class="dim">· {{.Rerouted}}</span>{{end}}
+ {{if and (gt (len $.Rows) 1) (or .AckSig .UnackSig .DeclineSig .UndoSig .AskSig)}}<details class="pra"><summary>just this PR</summary><div class="acts">
+ {{if .AckSig}}<form class="act" method="post" action="/me/ack"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.AckSig}}"><button>I'll review this</button></form>{{end}}
+ {{if .UnackSig}}<form class="act" method="post" action="/me/unack"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.UnackSig}}"><button>Undo</button></form>{{end}}
+ {{if .DeclineSig}}<details class="dd"><summary class="btn">I can't review this</summary><form class="act why" method="post" action="/me/decline"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.DeclineSig}}"><label for="why-{{.Anchor}}">Why? (optional)</label><input type="text" id="why-{{.Anchor}}" name="reason" maxlength="500" autocomplete="off" placeholder="Why? (optional)"><button>Pass on it</button></form></details>{{end}}
+ {{if .AskSig}}<details class="dd"><summary class="btn">Ask someone…</summary>{{template "askform" .AskForm}}</details>{{end}}
+ {{if .UndoSig}}<form class="act" method="post" action="/me/undo"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.UndoSig}}"><button>Undo</button></form>{{end}}
+ </div></details>{{end}}</li>{{end}}</ul>
+ <div class="meta">{{if .Open}}(open {{.Open}}){{end}}{{if .Assigned}}{{if .Open}} · {{end}}assigned {{.Assigned}}{{end}}</div>
+ {{range .PassedBy}}<p class="passedby">Passed on by {{.Login}}{{if .Reason}}: {{.Reason}}{{end}}</p>{{end}}
+ {{if .Passed}}<p class="meta">Passed on{{if .Rerouted}} · {{.Rerouted}}{{end}}</p>
+ {{if .Reason}}<p class="passedby">Your reason: {{.Reason}}</p>{{end}}{{end}}
+ {{if .AskOpts}}<datalist id="{{.AskList}}">{{range .AskOpts}}<option value="{{.Login}}">{{if .Note}}{{.Login}} ({{.Note}}){{end}}</option>{{end}}</datalist>{{end}}
+ {{if or .AckSig .UnackSig .DeclineSig .AskSig (and .Passed .UndoSig)}}<div class="acts">
+ {{if .AckSig}}<form class="act" method="post" action="/me/ack"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.AckSig}}"><button>I'll review this</button></form>{{end}}
+ {{if .UnackSig}}<form class="act" method="post" action="/me/unack"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.UnackSig}}"><button>Undo</button></form>{{end}}
+ {{if .DeclineSig}}<details class="dd"><summary class="btn">{{if gt (len .Rows) 1}}I can't review any of these{{else}}I can't review this{{end}}</summary><form class="act why" method="post" action="/me/decline"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.DeclineSig}}"><label for="why-{{.Anchor}}">Why? (optional)</label><input type="text" id="why-{{.Anchor}}" name="reason" maxlength="500" autocomplete="off" placeholder="Why? (optional)"><button>Pass on it</button></form></details>{{end}}
+ {{if .AskSig}}<details class="dd"><summary class="btn">Ask someone…</summary>{{template "askform" .AskForm}}</details>{{end}}
+ {{if .Passed}}{{if .UndoSig}}<form class="act" method="post" action="/me/undo"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.UndoSig}}"><button>Undo</button></form>{{end}}{{end}}
+ </div>{{end}}
+</div>{{end}}
+{{define "askform"}}<form class="act ask" method="post" action="/me/ask"><input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="sig" value="{{.Sig}}"><input type="hidden" name="batch" value="{{.Key}}"><input type="hidden" name="bsig" value="{{.Bsig}}"><label for="ask-{{.ID}}">Ask someone to review</label><div class="askwho"><input type="text" id="ask-{{.ID}}" name="who" list="{{.List}}" autocomplete="off" placeholder="Type a name" required></div><button type="button" class="link addwho">+ another person</button> <button>Ask</button></form>{{end}}

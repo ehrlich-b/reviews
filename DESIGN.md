@@ -1,5 +1,7 @@
 # reviews — Design Document
 
+> This is the original v0 design. The service now reads a GitHub mirror on Gitea instead of GitHub (see README.md), and adds `/metrics` (METRICS.md) and the review nag; the triage model below is unchanged.
+
 ## What This Is
 
 A local PR review dashboard. Single Go binary, runs on localhost, reads GitHub via your PAT, caches in SQLite. Shows you what needs review, grouped by Jira ticket, ordered by last activity.
@@ -12,7 +14,7 @@ A single-page dashboard showing open PRs across all repos your PAT can see, clas
 
 ### Triage Classification
 
-Every open PR gets classified into one of four buckets. The core heuristic is **"commits since last non-author human review activity"** — borrowed from an existing CLI-based triage system that's been battle-tested against 7 repos and 30-40 open PRs.
+Every open PR gets classified into one of four buckets. The core heuristic is **"commits since last non-author human review activity"**.
 
 **NEEDS REVIEW** — actually actionable right now:
 - Nobody reviewed yet (needs first review)
@@ -36,7 +38,7 @@ This replaces a simplistic "hide waiting on author" toggle with real signal.
 
 ### Grouping
 
-PRs are grouped by Jira ticket key, extracted from the PR title via regex (`[A-Z]+-\d+`). First match wins. Multiple PRs for the same ticket appear together — that's how you see the pieces of a feature across repos. A ticket touching `common`, `cloud`, and `console` shows all three PRs in one group.
+PRs are grouped by Jira ticket key, extracted from the PR title via regex (`[A-Z]+-\d+`). First match wins. Multiple PRs for the same ticket appear together — that's how you see the pieces of a feature across repos. A ticket touching `lib`, `api`, and `web` shows all three PRs in one group.
 
 Groups are sorted by the most recent activity across their PRs.
 
@@ -65,7 +67,7 @@ Toggle via UI controls, persist in localStorage:
 ### PR Row
 
 Each PR row shows:
-- Repo name (short, e.g., `cloud`)
+- Repo name (short, e.g., `api`)
 - PR number + title (linked to GitHub)
 - Author (avatar + username)
 - Triage bucket indicator (needs review / author's court / approved)
@@ -84,9 +86,7 @@ SQLite at `~/.reviews/reviews.db`.
 
 ### pull_requests
 
-One cached row per open PR. Deleted only when absent from a complete, paginated
-repository snapshot. Partial or unavailable snapshots retain last-known rows
-and mark the repository stale. Discovery absence alone never permits deletion.
+One row per open PR. Deleted when a PR is closed/merged (absent from sync response).
 
 ```sql
 CREATE TABLE pull_requests (
@@ -102,7 +102,7 @@ CREATE TABLE pull_requests (
     updated_at TEXT NOT NULL,        -- ISO 8601
 
     -- Derived at sync time
-    ticket_key TEXT,                 -- "SLIDE-1234" or NULL
+    ticket_key TEXT,                 -- "ABC-123" or NULL
     ci_status TEXT,                  -- "success" / "failure" / "pending" / NULL
     review_status TEXT,              -- "approved" / "changes_requested" / "review_required" / NULL
     triage_bucket TEXT NOT NULL,     -- "needs_review" / "author_court" / "approved" / "skipped"
@@ -118,18 +118,13 @@ CREATE TABLE pull_requests (
 
 ### sync_state
 
-Tracks the last complete sync and the status of the latest fetch attempt for
-each repo. Status is complete, partial, or unavailable; a failed attempt never
-advances the last complete sync time.
+Tracks when each repo was last synced.
 
 ```sql
 CREATE TABLE sync_state (
     repo TEXT PRIMARY KEY,
     last_sync TEXT NOT NULL,         -- ISO 8601
-    etag TEXT,                       -- GitHub conditional request
-    snapshot_status TEXT NOT NULL DEFAULT 'unavailable',
-    last_attempt TEXT,               -- latest fetch attempt, successful or not
-    sync_error TEXT
+    etag TEXT                        -- GitHub conditional request
 );
 ```
 
@@ -162,29 +157,22 @@ input: PR with reviews[], comments[], commits[], author, reviewDecision
    If has_reviews AND NOT new_commits → author_court, "reviewed, no new commits"
 ```
 
-This is the same heuristic as `pr-triage.sh` from the existing CLI tooling, translated into Go and stored in SQLite.
+The heuristic is translated into Go and its result stored in SQLite.
 
 ## Sync Model
 
-GitHub GraphQL API with PAT auth (`Authorization: bearer xxx`). Fetch open PRs
-in cursor pages of 50, batching up to five repos with aliases. Each repo follows
-its own cursor until `hasNextPage` is false. Missing or malformed page data,
-GraphQL errors, and failed requests leave a partial or unavailable snapshot.
-Observed PRs are saved, last-known rows are retained, and pruning is allowed
-only for a complete snapshot. Each repo's rows and snapshot status are saved in
-one transaction.
+GitHub GraphQL API with PAT auth (`Authorization: bearer xxx`). One query per repo gets all open PRs with full triage data. Batch repos with aliases to minimize round trips.
 
 ### The Query
 
-Each page fetches the open PR fields needed for triage:
+One query per repo fetches everything needed for triage:
 
 ```graphql
-query($owner: String!, $repo: String!, $cursor: String) {
+query($owner: String!, $repo: String!) {
   repository(owner: $owner, name: $repo) {
-    pullRequests(states: OPEN, first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         number
-        headRefOid
         title
         url
         isDraft
@@ -209,7 +197,6 @@ query($owner: String!, $repo: String!, $cursor: String) {
           nodes { author { login } createdAt }
         }
       }
-      pageInfo { hasNextPage endCursor }
     }
   }
 }
@@ -218,25 +205,14 @@ query($owner: String!, $repo: String!, $cursor: String) {
 Batch multiple repos in a single request using aliases:
 
 ```graphql
-query($cloudCursor: String, $consoleCursor: String) {
-  cloud: repository(owner: "slidehq", name: "cloud") {
-    pullRequests(states: OPEN, first: 50, after: $cloudCursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
-      nodes { ...prFields }
-      pageInfo { hasNextPage endCursor }
-    }
-  }
-  console: repository(owner: "slidehq", name: "console") {
-    pullRequests(states: OPEN, first: 50, after: $consoleCursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
-      nodes { ...prFields }
-      pageInfo { hasNextPage endCursor }
-    }
-  }
+query {
+  api: repository(owner: "acme", name: "api") { ...prFields }
+  web: repository(owner: "acme", name: "web") { ...prFields }
+  worker: repository(owner: "acme", name: "worker") { ...prFields }
 }
 ```
 
-The `prFields` fragment is on PullRequest. Twenty repos need four initial
-requests plus continuation requests for repos with more than 50 open PRs.
-Triage classification runs on the response, results stored in SQLite.
+20 repos = ~4-5 API calls (batching ~5 repos per query to stay under GraphQL complexity limits). Triage classification runs on the response, results stored in SQLite.
 
 ### When sync happens
 
@@ -250,10 +226,7 @@ GraphQL rate limit: 5000 points/hr. Each query costs ~1 point per node requested
 
 ### Repo discovery
 
-On each sync, discover repos with open PRs through viewer repositories or org
-search. Also fetch every previously tracked repo directly, since a repo missing
-from discovery may have no open PRs or may have become inaccessible. Only a
-complete direct fetch can confirm closure.
+On first sync, use GraphQL `viewer { repositories }` to discover all repos the PAT can access. Filter to those with open PRs. Re-discover on each sync cycle.
 
 ### Current user detection
 
@@ -272,27 +245,27 @@ Server-rendered HTML. Single page.
 |                                                            |
 | NEEDS YOUR REVIEW (5)                                     |
 |                                                            |
-| SLIDE-1234 - 3 PRs across cloud, console     last: 30m   |
+| ABC-134 - 3 PRs across api, web     last: 30m   |
 | +--------------------------------------------------------+|
-| | cloud #456   Add backup job model          @jdale      ||
+| | api #456   Add backup job model          @alice      ||
 | | needs first review  CI pass  30m ago  0 comments       ||
 | |--------------------------------------------------------||
-| | cloud #461   Wire up cron trigger          @ckosie     ||
+| | api #461   Wire up cron trigger          @bob        ||
 | | author pushed fixes  CI fail  1h ago  5 comments       ||
 | |--------------------------------------------------------||
-| | console #89  Backup scheduling UI          @iallheim   ||
+| | web #89  Backup scheduling UI          @carol      ||
 | | new commits since review  CI pass  2h ago  2 comments  ||
 | +--------------------------------------------------------+|
 |                                                            |
-| SLIDE-1235 - 1 PR                             last: 4h   |
+| ABC-135 - 1 PR                             last: 4h   |
 | +--------------------------------------------------------+|
-| | cloud #460  Increase sync timeout          @iallheim   ||
+| | api #460  Increase sync timeout          @carol      ||
 | | needs first review  CI pass  4h ago  1 comment         ||
 | +--------------------------------------------------------+|
 |                                                            |
 | ungrouped - 1 PR                               last: 1d  |
 | +--------------------------------------------------------+|
-| | cloud #462  Fix typo in README             @jdale      ||
+| | api #462  Fix typo in README             @alice      ||
 | | needs first review  CI pass  1d ago  0 comments        ||
 | +--------------------------------------------------------+|
 |                                                            |
@@ -300,13 +273,13 @@ Server-rendered HTML. Single page.
 |                                                            |
 | YOUR PRS (3)                                              |
 |                                                            |
-| cloud #455  SLIDE-1230 Refactor auth middleware            |
+| api #455  ABC-130 Refactor auth middleware            |
 | approved — merge it                                       |
 |                                                            |
-| cloud #450  SLIDE-1228 Add rate limiting                  |
+| api #450  ABC-128 Add rate limiting                  |
 | changes requested, no new commits                         |
 |                                                            |
-| console #85  SLIDE-1229 Settings page                     |
+| web #85  ABC-129 Settings page                     |
 | waiting on review                                         |
 |                                                            |
 +----------------------------------------------------------+

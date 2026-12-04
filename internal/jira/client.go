@@ -68,7 +68,7 @@ func (c *Client) FetchIssues(keys []string) (map[string]*Issue, error) {
 }
 
 func (c *Client) fetchChunk(keys []string) (map[string]*Issue, error) {
-	// Build JQL: key in (SLIDE-1234, SLIDE-5678)
+	// Build JQL: key in (ABC-123, ABC-456)
 	jql := "key in (" + strings.Join(keys, ",") + ")"
 
 	u := c.baseURL + "/rest/api/3/search?jql=" + url.QueryEscape(jql) +

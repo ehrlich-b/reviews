@@ -1,0 +1,120 @@
+2026-11-03T14:00:00Z a1 o/a#16 author/open-too-long send=false by=window open 29 days
+2026-11-03T14:00:00Z a2 o/a#10 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#11 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#12 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#13 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#14 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#15 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z a2 o/a#9 author/open-too-long send=false by=window open 8 days
+2026-11-03T14:00:00Z r1 o/a#3 reviewer/routed send=false by=window needs first review (owes 1.7, path 1.00, next r2), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r1 o/a#5 reviewer/routed send=false by=window needs first review (owes 2.7, path 1.00, next r2), 1.8 working days waiting, tier standard
+2026-11-03T14:00:00Z r1 o/a#6 reviewer/routed send=false by=window needs first review (owes 0.7, path 1.00, next r2), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r2 o/a#1 reviewer/routed send=false by=window needs first review (owes 2.7, path 1.00, next r6), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r2 o/a#16 reviewer/routed send=false by=window needs first review (owes 4.7, path 0.00, next r1), 21.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r2 o/a#2 reviewer/routed send=false by=window needs first review (owes 3.7, path 0.59, next r1), 1.8 working days waiting, tier standard
+2026-11-03T14:00:00Z r2 o/a#4 reviewer/routed send=false by=window needs first review (owes 1.7, path 1.00, next r6), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r3 o/a#18 reviewer/changes-addressed send=false by=window updated after your requested changes (requested changes), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r6 o/a#7 reviewer/routed send=false by=window needs first review (owes 1.7, path 0.76, next r1), 1.0 working days waiting, tier standard
+2026-11-03T14:00:00Z r6 o/a#8 reviewer/requested send=false by=window review requested (asked to review), 6.0 working hours waiting, tier high
+2026-11-03T18:40:00Z r1 o/a#3 reviewer/routed send=true by= needs first review (owes 1.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+2026-11-03T18:40:00Z r1 o/a#5 reviewer/routed send=true by= needs first review (owes 2.5, path 1.00, next r2), 2.3 working days waiting, tier standard
+2026-11-03T18:40:00Z r1 o/a#6 reviewer/routed send=true by= needs first review (owes 0.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+2026-11-03T18:40:00Z r2 o/a#1 reviewer/routed send=true by= needs first review (owes 2.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+2026-11-03T18:40:00Z r2 o/a#16 reviewer/routed send=true by= needs first review (owes 4.5, path 0.00, next r1), 21.6 working days waiting, tier standard
+2026-11-03T18:40:00Z r2 o/a#2 reviewer/routed send=true by= needs first review (owes 3.5, path 0.59, next r1), 2.3 working days waiting, tier standard
+2026-11-03T18:40:00Z r2 o/a#4 reviewer/routed send=true by= needs first review (owes 1.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+2026-11-03T18:40:00Z r3 o/a#18 reviewer/changes-addressed send=true by= updated after your requested changes (requested changes), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r1 o/a#3 reviewer/routed send=false by=already-today needs first review (owes 1.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r1 o/a#5 reviewer/routed send=false by=already-today needs first review (owes 2.5, path 1.00, next r2), 2.3 working days waiting, tier standard
+2026-11-03T18:45:00Z r1 o/a#6 reviewer/routed send=false by=already-today needs first review (owes 0.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r2 o/a#1 reviewer/routed send=false by=already-today needs first review (owes 2.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r2 o/a#16 reviewer/routed send=false by=already-today needs first review (owes 4.5, path 0.00, next r1), 21.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r2 o/a#2 reviewer/routed send=false by=already-today needs first review (owes 3.5, path 0.59, next r1), 2.3 working days waiting, tier standard
+2026-11-03T18:45:00Z r2 o/a#4 reviewer/routed send=false by=already-today needs first review (owes 1.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r3 o/a#18 reviewer/changes-addressed send=false by=already-today updated after your requested changes (requested changes), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r6 o/a#7 reviewer/routed send=true by= needs first review (owes 1.5, path 0.76, next r1), 1.6 working days waiting, tier standard
+2026-11-03T18:45:00Z r6 o/a#8 reviewer/requested send=true by= review requested (asked to review), 1.3 working days waiting, tier high
+2026-11-03T18:50:00Z r6 o/a#7 reviewer/routed send=false by=already-today needs first review (owes 1.5, path 0.76, next r1), 1.6 working days waiting, tier standard
+2026-11-03T18:50:00Z r6 o/a#8 reviewer/requested send=false by=already-today review requested (asked to review), 1.4 working days waiting, tier high
+2026-11-03T19:25:00Z a1 o/a#16 author/open-too-long send=true by= open 30 days
+2026-11-03T19:25:00Z a2 o/a#10 author/open-too-long send=true by= open 9 days
+2026-11-03T19:25:00Z a2 o/a#11 author/open-too-long send=true by= open 9 days
+2026-11-03T19:25:00Z a2 o/a#12 author/open-too-long send=true by= open 9 days
+2026-11-03T19:25:00Z a2 o/a#13 author/open-too-long send=true by= open 9 days
+2026-11-03T19:25:00Z a2 o/a#14 author/open-too-long send=false by=over-5 open 9 days
+2026-11-03T19:25:00Z a2 o/a#15 author/open-too-long send=false by=over-5 open 9 days
+2026-11-03T19:25:00Z a2 o/a#9 author/open-too-long send=true by= open 9 days
+2026-11-03T19:30:00Z a1 o/a#16 author/open-too-long send=false by=already-today open 30 days
+2026-11-03T19:30:00Z a2 o/a#10 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#11 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#12 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#13 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#14 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#15 author/open-too-long send=false by=already-today open 9 days
+2026-11-03T19:30:00Z a2 o/a#9 author/open-too-long send=false by=already-today open 9 days
+--- DMs
+U-r1: *Reviews for you*
+• <http://x/5|a#5> (S) PR &lt;5&gt; &amp; co: needs first review (open 4.2 days), tier standard · <https://r/nag/notme?login=r1&pr=o%2Fa%235&sig=cr2uAB9YnOIw88lvF-i9wr&until=2026-11-17|not me>
+• <http://x/3|a#3> (S) PR &lt;3&gt; &amp; co: needs first review (open 2.1 days), tier standard · <https://r/nag/notme?login=r1&pr=o%2Fa%233&sig=6TIttTaOtIy-9LuMov8Nbv&until=2026-11-17|not me>
+• <http://x/6|a#6> (S) PR &lt;6&gt; &amp; co: needs first review (open 2.1 days), tier standard · <https://r/nag/notme?login=r1&pr=o%2Fa%236&sig=cbN3ZUFOQaf0P00mNLv9IC&until=2026-11-17|not me>
+Manage your reviews: <https://r/me?user=r1&sig=2026-12-03.RMXCJWKDBEBGTN087eAdm->
+---
+U-r2: *Reviews for you*
+• <http://x/16|a#16> (S) PR &lt;16&gt; &amp; co: needs first review (open 30 days), tier standard · <https://r/nag/notme?login=r2&pr=o%2Fa%2316&sig=ESlyulXwcP9wtQCs4M9DXB&until=2026-11-17|not me>
+• <http://x/2|a#2> (S) PR &lt;2&gt; &amp; co: needs first review (open 4.2 days), tier standard · <https://r/nag/notme?login=r2&pr=o%2Fa%232&sig=NckGKpZ_w_zqH8Xf2tGHF1&until=2026-11-17|not me>
+• <http://x/1|a#1> (S) PR &lt;1&gt; &amp; co: needs first review (open 3.2 days), tier standard · <https://r/nag/notme?login=r2&pr=o%2Fa%231&sig=C-5rwCQx-P765NFrEnp2oi&until=2026-11-17|not me>
+• <http://x/4|a#4> (S) PR &lt;4&gt; &amp; co: needs first review (open 3.2 days), tier standard · <https://r/nag/notme?login=r2&pr=o%2Fa%234&sig=HkREW6PlqbA1g-2n30w_x6&until=2026-11-17|not me>
+Manage your reviews: <https://r/me?user=r2&sig=2026-12-03.5x9oTgOVTKtCYZzfDcK4yW>
+---
+U-r3: *Reviews for you*
+• <http://x/18|a#18> (S) PR &lt;18&gt; &amp; co: updated after your requested changes (open 6.2 days), tier standard · <https://r/nag/notme?login=r3&pr=o%2Fa%2318&sig=hgVT8EZA8nxoPQriPqu017&until=2026-11-17|not me>
+Manage your reviews: <https://r/me?user=r3&sig=2026-12-03.Lh2q4ho_RNxQGYCXUxdEGB>
+---
+U-r6: *Reviews for you*
+• <http://x/8|a#8> (S) PR &lt;8&gt; &amp; co: review requested (open 1.1 days), tier high · <https://r/nag/notme?login=r6&pr=o%2Fa%238&sig=ER9sh8Ebj-JyW8n30kMu6g&until=2026-11-17|not me>
+• <http://x/7|a#7> (S) PR &lt;7&gt; &amp; co: needs first review (open 3.2 days), tier standard · <https://r/nag/notme?login=r6&pr=o%2Fa%237&sig=a0jb9Qjo2vXPJwW6M-kBWr&until=2026-11-17|not me>
+Manage your reviews: <https://r/me?user=r6&sig=2026-12-03.4_QoTJEusSzvgAErxWypIu>
+---
+U-a1: *These PRs have been open for more than 7 days.*
+• <http://x/16|a#16> PR &lt;16&gt; &amp; co (open 30 days)
+Manage your reviews: <https://r/me?user=a1&sig=2026-12-03.EDD47OzEllKQiG4Tfqdfbd>
+---
+U-a2: *These PRs have been open for more than 7 days.*
+• <http://x/9|a#9> PR &lt;9&gt; &amp; co (open 9 days)
+• <http://x/10|a#10> PR &lt;10&gt; &amp; co (open 9 days)
+• <http://x/11|a#11> PR &lt;11&gt; &amp; co (open 9 days)
+• <http://x/12|a#12> PR &lt;12&gt; &amp; co (open 9 days)
+• <http://x/13|a#13> PR &lt;13&gt; &amp; co (open 9 days)
+and 2 more on <https://r|the dashboard>
+Manage your reviews: <https://r/me?user=a2&sig=2026-12-03.-I0XBSnKgXsFBL_af5zUym>
+---
+U-admin-login: reviews nag (live): 6 people told in the last 24 hours.
+
+a1:
+  - o/a#16 [author/open-too-long] open 30 days
+
+a2:
+  - o/a#9 [author/open-too-long] open 9 days
+  - o/a#10 [author/open-too-long] open 9 days
+  - o/a#11 [author/open-too-long] open 9 days
+  - o/a#12 [author/open-too-long] open 9 days
+  - o/a#13 [author/open-too-long] open 9 days
+
+r1:
+  - o/a#3 [reviewer/routed] needs first review (owes 1.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+  - o/a#5 [reviewer/routed] needs first review (owes 2.5, path 1.00, next r2), 2.3 working days waiting, tier standard
+  - o/a#6 [reviewer/routed] needs first review (owes 0.5, path 1.00, next r4), 1.6 working days waiting, tier standard
+
+r2:
+  - o/a#1 [reviewer/routed] needs first review (owes 2.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+  - o/a#2 [reviewer/routed] needs first review (owes 3.5, path 0.59, next r1), 2.3 working days waiting, tier standard
+  - o/a#4 [reviewer/routed] needs first review (owes 1.5, path 1.00, next r6), 1.6 working days waiting, tier standard
+  - o/a#16 [reviewer/routed] needs first review (owes 4.5, path 0.00, next r1), 21.6 working days waiting, tier standard
+
+r3:
+  - o/a#18 [reviewer/changes-addressed] updated after your requested changes (requested changes), 1.6 working days waiting, tier standard
+
+r6:
+  - o/a#7 [reviewer/routed] needs first review (owes 1.5, path 0.76, next r1), 1.6 working days waiting, tier standard
+  - o/a#8 [reviewer/requested] review requested (asked to review), 1.3 working days waiting, tier high
+

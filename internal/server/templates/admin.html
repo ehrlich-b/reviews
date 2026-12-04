@@ -112,6 +112,23 @@
     {{else}}
     <main>
         <section class="section">
+            <h2 class="section-header">Nag</h2>
+            <div class="inline-form">
+                <span>{{.NagMode}}</span>
+                <button class="btn btn-danger" onclick="nagSwitch({off:true})">Turn nag off</button>
+                <button class="btn" onclick="nagSwitch({off:false})">Allow nag (env mode)</button>
+                <button class="btn" onclick="nagSwitch({clear_trip:true})">Clear tripped circuit</button>
+                <a href="/admin/nag-plan">plan</a>
+            </div>
+            <script>
+            function nagSwitch(body){
+                fetch('/api/admin/nag', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify(body)})
+                    .then(function(){ location.reload(); });
+            }
+            </script>
+        </section>
+
+        <section class="section">
             <h2 class="section-header">Teams</h2>
             <div id="teams-container">
             {{range .Teams}}

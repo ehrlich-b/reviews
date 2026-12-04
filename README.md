@@ -1,58 +1,109 @@
 # reviews
 
-Local PR review dashboard. Open PRs across your GitHub repos, grouped by Jira ticket, sorted by last activity.
+A PR review dashboard and review nag bot. It shows open PRs across an organization's repos, grouped by ticket key and
+classified by who has to act next, publishes review-load metrics for Prometheus, and (optionally) DMs reviewers on
+Slack about the reviews routed to them.
 
-Runs on your machine, uses your GitHub PAT, stores state in local SQLite.
+It reads a read-only GitHub mirror on Gitea and stores state in local SQLite. The service
+holds no GitHub credential and makes no GitHub call.
 
-## Setup
-
-Create a **fine-grained personal access token** at https://github.com/settings/personal-access-tokens/new
-
-Grant access to the repos you want to track, then enable these **repository permissions** (read-only):
-
-| Permission | Why |
-|---|---|
-| **Pull requests** | PRs, reviews, review comments |
-| **Contents** | Commit timestamps |
-| **Commit statuses** | CI pass/fail |
-| **Metadata** | Repo discovery (auto-included) |
+## Quick start
 
 ```
-export GITHUB_TOKEN=github_pat_...
+export GITEA_URL=https://git.example.com GITEA_TOKEN=...   # read-only token
+export GITEA_MIRROR_BOT=mirror-bot                         # the mirror bot's Gitea login
+export GITHUB_ORGS=acme                                   # the GitHub org the mirror stands for
 make build
-./reviews
+./reviews                                                 # dashboard on :8080
 ```
 
-Open http://localhost:8080
+Open http://localhost:8080.
+
+```
+./reviews --port 3000 --db ./reviews.db   # custom port and database
+./reviews sync [--verbose]                # one-shot sync, print a summary
+./reviews import-seed history-seed.json   # once: PR history from before the mirror began
+```
 
 ## What it does
 
-- Fetches open PRs from all repos your token can access
-- Groups by Jira ticket key (extracted from PR title)
-- Sorts by last activity
-- Filters: hide drafts, hide approved, hide failing CI, repo filter
-- Auto-syncs every 10 minutes
+- Syncs open PRs (and merged and closed history) from every non-archived repo of the mirror's org.
+- Classifies each PR: needs review, author's court, approved, skipped (see DESIGN.md).
+- Groups PRs by ticket key from the title (`[A-Z]+-\d+`), sorted by last activity.
+- `/metrics`: review-load and wait-time series for Prometheus (see METRICS.md).
+- `/nag`, `/me`, `/admin`: the review nag's plan, each reviewer's own page, and admin tools.
+- The nag (off by default) routes PRs waiting for review to reviewers by fair share and DMs them on Slack once a day.
 
-Open PRs are fetched across all cursor pages. Each repo's latest snapshot is
-recorded as complete, partial, or unavailable. Only a complete snapshot can
-remove cached PRs that have closed. Failed or incomplete fetches retain cached
-rows with a stale badge and a repo warning; the last complete sync time stays
-visible. Previously tracked repos are checked directly even when discovery no
-longer lists them. A successful refresh clears the stale badges.
+## Configuration
 
-The fetched head SHA also tracks whether a recorded local review is current,
-outdated after a push, or unknown when the head SHA is unavailable.
+Everything site-specific comes from the environment. No site setting has a default in code: an unset setting means
+"none" (the startup log lists the unset ones).
 
-## Usage
+### Sources
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `GITEA_URL`, `GITEA_TOKEN` | The Gitea instance holding the GitHub mirror, and a read-only token. Required to sync. | `https://git.example.com` |
+| `GITEA_MIRROR_BOT` | The Gitea login of the bot that mirrors GitHub PRs into Gitea; it also prefixes the bot's markers (`<!-- <login>:pr-facts ... -->`). Required with `GITEA_URL`: the service refuses to start without it. | `mirror-bot` |
+| `GITEA_ORG` | The Gitea org the mirrored repos live in (default `github`). | `github` |
+| `GITHUB_ORGS` | The GitHub org(s) the mirror stands for, comma-separated. Empty: no sync. | `acme` |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` | Optional Jira, for ticket titles. | `https://acme.example.com` |
+| `RISK_TIERS_PATH` | Optional JSON file of risk tiers per open PR (`{"prs":[{"repo":"api","github":12,"tier":"high"}]}`); shows a badge and tightens nag thresholds. | `/var/lib/tiers/last-run.json` |
+
+### Identity
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `BOT_LOGINS` | Logins that are bots even if GitHub calls them users. | `ci-bot,deploy-bot` |
+| `BRIDGE_APP_LOGIN` | GitHub login of the app that ships Gitea PRs to GitHub. | `acme-bridge` |
+| `BRIDGE_LOGIN_MAP` | Gitea login to GitHub login, `gitea=github,...`. | `alice=alice-gh` |
+| `LOGIN_ALIASES` | One person's old and new login, `old=new,...`. | `bob-old=bob` |
+
+### Dashboard and metrics
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `ADMIN_TOKEN` | Password for `/admin` and the admin API. Empty: admin is off. | |
+| `PUBLIC_URL` | The dashboard's public URL, for links in DMs. | `https://reviews.example.com` |
+| `NAG_POLICY_REPOS` | Repos (`owner/repo`) the nag and the SLA series cover. Empty: none. | `acme/api,acme/web` |
+| `APPROVED_LANE_REPOS` | Repo names where merging without review is the approved process. | `docs` |
+| `DIGEST_LEADS` | Logins the weekly digest (`/admin/digest`) is for. | `alice,bob` |
+
+### Nag
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `NAG_MODE` | `off` (default), `shadow` (plan only), `digest` (one daily DM to the admin), `redirect` (every DM to one Slack user), `live`. | `shadow` |
+| `NAG_ENABLED`, `NAG_DRY_RUN` | `NAG_ENABLED=false` or `NAG_DRY_RUN=true` caps any mode at shadow. | `true`, `false` |
+| `NAG_ADMIN_LOGIN` | The admin's GitHub login (digest recipient; never routed reviews). | `alice` |
+| `NAG_LIVE_ALLOWLIST` | Logins live mode may DM. Required for live. | `alice,bob,carol` |
+| `NAG_REDIRECT_SLACK_ID` | The Slack user every DM goes to in redirect mode. | `U1000001` |
+| `NAG_CADENCE` | `daily` (default) or `prompt`. | `daily` |
+| `NAG_THRESHOLD_DAYS` | Days open before an author hears their PR is open too long (default 7). | `7` |
+| `NAG_BOOSTS` | JSON routing nudges by path: `[{"login":"bob","paths":["api/billing/**"],"weight":0.5}]`. | |
+| `NAG_HOLIDAYS` | Company holidays, `YYYY-MM-DD,...`, treated like a Saturday. A malformed date refuses to start. | `2026-12-25` |
+| `SLACK_BOT_TOKEN` | Slack bot token (DMs; `channels:history` for the channel readers). | |
+| `SLACK_MAPPINGS` | `login=SLACKID[:Zone],...`. | `alice=U1000001:America/Chicago` |
+| `NAG_REVIEWS_CHANNEL`, `NAG_REVIEWS_SINCE` | A Slack channel where PRs are posted for review, and the date from which a post counts; only posted PRs are nagged. | `C1000001`, `2026-11-01` |
+| `NAG_REVIEWS_POSTED_FILE` | Hand-kept list of posted PRs, `owner/repo#123 <RFC 3339 time>` per line. | |
+| `NAG_TEAM_CHANNELS`, `NAG_TEAM_CHANNELS_SINCE` | Team review channels, `team=channelID[:name],...`; a PR posted only there rotates within the team. | `web=C1000002` |
+| `NAG_TEAMS_OFF` | Teams that don't count for teammates-first routing. | `web` |
+| `NAG_VERBOSE` | `true` logs every tick. | |
+
+Example `.env` for a local trial (all values made up):
 
 ```
-./reviews                     # start dashboard on :8080
-./reviews --port 3000         # custom port
-./reviews sync                # one-shot sync, print summary
-./reviews sync --verbose      # detailed sync output
+GITEA_URL=https://git.example.com
+GITEA_TOKEN=xxxxxxxx
+GITEA_MIRROR_BOT=mirror-bot
+GITHUB_ORGS=acme
+NAG_POLICY_REPOS=acme/api,acme/web
+NAG_ADMIN_LOGIN=alice
+NAG_MODE=shadow
+PUBLIC_URL=http://localhost:8080
 ```
 
 ## Requirements
 
-- Go 1.22+
-- GitHub fine-grained personal access token (see Setup)
+- Go (see `go.mod`); no CGO (pure-Go SQLite).
+- A Gitea instance mirroring the GitHub org, and a read-only token for it.

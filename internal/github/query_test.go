@@ -59,16 +59,13 @@ func TestDecodeRepoPRsFixture(t *testing.T) {
 
 	// Full-field mapping on the rich node.
 	n0 := nodes[0]
-	if n0.HeadRefOid != "fixture-head-42" {
-		t.Errorf("headRefOid = %q, want fixture-head-42", n0.HeadRefOid)
-	}
 	if n0.Number != 42 {
 		t.Errorf("number = %d, want 42", n0.Number)
 	}
-	if n0.Title != "SLIDE-1234: fix the thing" {
+	if n0.Title != "ABC-1234: fix the thing" {
 		t.Errorf("title = %q", n0.Title)
 	}
-	if n0.URL != "https://github.com/slidehq/cloud/pull/42" {
+	if n0.URL != "https://github.com/acme/catalog/pull/42" {
 		t.Errorf("url = %q", n0.URL)
 	}
 	if n0.CreatedAt != "2025-01-01T10:20:30Z" {
@@ -191,4 +188,68 @@ func keys[V any](m map[string]V) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+func TestDecodeRoutingFields(t *testing.T) {
+	data := `{"pullRequests":{"pageInfo":{"hasNextPage":true},"nodes":[{"number":5,
+		"author":{"login":"coderabbitai","__typename":"Bot"},"headRefOid":"abc","body":"b",
+		"reviewRequests":{"nodes":[{"requestedReviewer":{"__typename":"Team","slug":"backend"}}]},
+		"timelineItems":{"nodes":[{"__typename":"ReviewDismissedEvent","createdAt":"2025-01-01T00:00:00Z","review":{"author":{"login":"carol"}}},
+			{"__typename":"ReviewRequestedEvent","createdAt":"2025-01-01T00:00:00Z","requestedReviewer":{"__typename":"User","login":"erin"}}]},
+		"files":{"nodes":[{"path":"a/b.go"}]},"labels":{"nodes":[{"name":"risk-tier-low"}]}}]}}`
+	var repo repositoryResult
+	if err := json.Unmarshal([]byte(data), &repo); err != nil {
+		t.Fatal(err)
+	}
+	n := repo.PullRequests.Nodes[0]
+	if !repo.PullRequests.PageInfo.HasNextPage || n.Author.Typename != "Bot" || n.HeadRefOid != "abc" ||
+		n.ReviewRequests.Nodes[0].RequestedReviewer.Slug != "backend" ||
+		n.TimelineItems.Nodes[0].Review.Author.Login != "carol" || n.TimelineItems.Nodes[1].RequestedReviewer.Login != "erin" ||
+		n.Files.Nodes[0].Path != "a/b.go" || n.Labels.Nodes[0].Name != "risk-tier-low" {
+		t.Fatalf("decoded %+v", n)
+	}
+}
+
+// A GitHub stack in the shape the GraphQL API returns: bolt#103 was stacked on bolt#101 and bolt#104 on bolt#102, each
+// base being the PR below's head. Once the PR below merged and its branch was deleted, GitHub retargeted the PR above
+// to main (BaseRefChangedEvent), so baseRefName alone no longer shows the stack: the nag keeps the first non-default
+// base it saw (pr_refs.stack_base, migration 021).
+func TestDecodeStackRefsFixture(t *testing.T) {
+	raw := decodeFixture(t, "testdata/stack.json")
+	var repo map[string]json.RawMessage
+	if err := json.Unmarshal(raw["repo0"], &repo); err != nil {
+		t.Fatal(err)
+	}
+	type withBaseChange struct {
+		PullRequestNode
+		TimelineItems struct {
+			Nodes []struct {
+				Typename        string `json:"__typename"`
+				PreviousRefName string `json:"previousRefName"`
+				CurrentRefName  string `json:"currentRefName"`
+			} `json:"nodes"`
+		} `json:"timelineItems"`
+	}
+	prs := map[string]withBaseChange{}
+	for _, k := range []string{"a", "b", "c", "d"} {
+		var n withBaseChange
+		if err := json.Unmarshal(repo[k], &n); err != nil {
+			t.Fatal(err)
+		}
+		if n.HeadRefName == "" || n.BaseRefName == "" {
+			t.Fatalf("%s: refs not decoded: %+v", k, n.PullRequestNode)
+		}
+		prs[k] = n
+	}
+	for _, pair := range [][2]string{{"a", "b"}, {"c", "d"}} {
+		below, above := prs[pair[0]], prs[pair[1]]
+		ev := above.TimelineItems.Nodes
+		if above.BaseRefName != "main" || len(ev) != 1 || ev[0].Typename != "BaseRefChangedEvent" ||
+			ev[0].PreviousRefName != below.HeadRefName || ev[0].CurrentRefName != "main" {
+			t.Fatalf("bolt#%d over bolt#%d: base %q, events %+v, below's head %q", above.Number, below.Number, above.BaseRefName, ev, below.HeadRefName)
+		}
+	}
+	if prs["c"].BaseRefName == "main" {
+		t.Fatal("bolt#102, never merged, keeps its stacked base")
+	}
 }

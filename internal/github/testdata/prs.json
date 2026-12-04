@@ -5,9 +5,8 @@
         "nodes": [
           {
             "number": 42,
-            "headRefOid": "fixture-head-42",
-            "title": "SLIDE-1234: fix the thing",
-            "url": "https://github.com/slidehq/cloud/pull/42",
+            "title": "ABC-1234: fix the thing",
+            "url": "https://github.com/acme/catalog/pull/42",
             "isDraft": false,
             "createdAt": "2025-01-01T10:20:30Z",
             "updatedAt": "2025-01-05T12:34:56Z",
@@ -41,7 +40,7 @@
           {
             "number": 43,
             "title": "no ticket here",
-            "url": "https://github.com/slidehq/cloud/pull/43",
+            "url": "https://github.com/acme/catalog/pull/43",
             "isDraft": true,
             "createdAt": "2025-01-02T00:00:00Z",
             "updatedAt": "2025-01-02T00:00:00Z",

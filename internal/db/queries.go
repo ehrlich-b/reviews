@@ -31,8 +31,7 @@ type PullRequest struct {
 	Deletions            int
 	SyncedAt             string
 	HeadSHA              *string
-	SnapshotStale        bool
-	ReviewFreshness      string
+	Facts                *string // JSON nag.Facts
 }
 
 type ReviewState struct {
@@ -45,19 +44,11 @@ type ReviewState struct {
 }
 
 func (s *Store) UpsertPR(pr *PullRequest) error {
-	return upsertPR(s.db, pr)
-}
-
-type sqlExecutor interface {
-	Exec(string, ...any) (sql.Result, error)
-}
-
-func upsertPR(exec sqlExecutor, pr *PullRequest) error {
-	_, err := exec.Exec(`INSERT INTO pull_requests
+	_, err := s.db.Exec(`INSERT INTO pull_requests
 		(repo, number, title, author, author_avatar, url, draft, comment_count, created_at, updated_at,
 		 ticket_key, ci_status, review_status, triage_bucket, triage_reason,
-		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at, head_sha)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at, head_sha, facts)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(repo, number) DO UPDATE SET
 			title=excluded.title, author=excluded.author, author_avatar=excluded.author_avatar,
 			url=excluded.url, draft=excluded.draft, comment_count=excluded.comment_count,
@@ -67,12 +58,12 @@ func upsertPR(exec sqlExecutor, pr *PullRequest) error {
 			last_commit_at=excluded.last_commit_at, last_review_activity_at=excluded.last_review_activity_at,
 			approvers=excluded.approvers, engaged_users=excluded.engaged_users,
 			additions=excluded.additions, deletions=excluded.deletions,
-			synced_at=excluded.synced_at, head_sha=excluded.head_sha`,
+			synced_at=excluded.synced_at, head_sha=excluded.head_sha, facts=excluded.facts`,
 		pr.Repo, pr.Number, pr.Title, pr.Author, pr.AuthorAvatar, pr.URL,
 		pr.Draft, pr.CommentCount, pr.CreatedAt, pr.UpdatedAt,
 		pr.TicketKey, pr.CIStatus, pr.ReviewStatus, pr.TriageBucket, pr.TriageReason,
 		pr.LastCommitAt, pr.LastReviewActivityAt, pr.Approvers, pr.EngagedUsers,
-		pr.Additions, pr.Deletions, pr.SyncedAt, pr.HeadSHA)
+		pr.Additions, pr.Deletions, pr.SyncedAt, pr.HeadSHA, pr.Facts)
 	if err != nil {
 		return fmt.Errorf("upsert PR: %w", err)
 	}
@@ -80,12 +71,8 @@ func upsertPR(exec sqlExecutor, pr *PullRequest) error {
 }
 
 func (s *Store) PrunePRs(repo string, openNumbers []int) error {
-	return prunePRs(s.db, repo, openNumbers)
-}
-
-func prunePRs(exec sqlExecutor, repo string, openNumbers []int) error {
 	if len(openNumbers) == 0 {
-		_, err := exec.Exec("DELETE FROM pull_requests WHERE repo = ?", repo)
+		_, err := s.db.Exec("DELETE FROM pull_requests WHERE repo = ?", repo)
 		if err != nil {
 			return fmt.Errorf("prune all PRs for %s: %w", repo, err)
 		}
@@ -100,7 +87,7 @@ func prunePRs(exec sqlExecutor, repo string, openNumbers []int) error {
 	}
 	query := fmt.Sprintf("DELETE FROM pull_requests WHERE repo = ? AND number NOT IN (%s)",
 		strings.Join(placeholders, ","))
-	_, err := exec.Exec(query, args...)
+	_, err := s.db.Exec(query, args...)
 	if err != nil {
 		return fmt.Errorf("prune PRs for %s: %w", repo, err)
 	}
@@ -108,7 +95,7 @@ func prunePRs(exec sqlExecutor, repo string, openNumbers []int) error {
 }
 
 func (s *Store) ListSyncedRepos() ([]string, error) {
-	rows, err := s.db.Query("SELECT repo FROM sync_state UNION SELECT repo FROM pull_requests ORDER BY repo")
+	rows, err := s.db.Query("SELECT repo FROM sync_state")
 	if err != nil {
 		return nil, fmt.Errorf("list synced repos: %w", err)
 	}
@@ -133,78 +120,11 @@ func (s *Store) DeleteSyncState(repo string) error {
 }
 
 func (s *Store) SetSyncState(repo, syncedAt string) error {
-	return setRepoSnapshot(s.db, repo, "complete", syncedAt, nil)
-}
-
-func setRepoSnapshot(exec sqlExecutor, repo, status, attemptedAt string, fetchError *string) error {
-	_, err := exec.Exec(`INSERT INTO sync_state (repo, last_sync, snapshot_status, last_attempt, sync_error)
-		VALUES (?, CASE WHEN ? = 'complete' THEN ? ELSE '' END, ?, ?, ?)
-		ON CONFLICT(repo) DO UPDATE SET
-			last_sync=CASE WHEN excluded.snapshot_status = 'complete' THEN excluded.last_attempt ELSE sync_state.last_sync END,
-			snapshot_status=excluded.snapshot_status, last_attempt=excluded.last_attempt, sync_error=excluded.sync_error`,
-		repo, status, attemptedAt, status, attemptedAt, fetchError)
+	_, err := s.db.Exec(`INSERT INTO sync_state (repo, last_sync) VALUES (?, ?)
+		ON CONFLICT(repo) DO UPDATE SET last_sync=excluded.last_sync`,
+		repo, syncedAt)
 	if err != nil {
 		return fmt.Errorf("set sync state: %w", err)
-	}
-	return nil
-}
-
-type RepoSnapshot struct {
-	Repo        string
-	Status      string
-	LastSync    string
-	LastAttempt *string
-	Error       *string
-}
-
-func (s *Store) ListRepoSnapshots() ([]RepoSnapshot, error) {
-	rows, err := s.db.Query(`SELECT repo, snapshot_status, last_sync, last_attempt, sync_error FROM sync_state ORDER BY repo`)
-	if err != nil {
-		return nil, fmt.Errorf("list repo snapshots: %w", err)
-	}
-	defer rows.Close()
-	var snapshots []RepoSnapshot
-	for rows.Next() {
-		var snapshot RepoSnapshot
-		if err := rows.Scan(&snapshot.Repo, &snapshot.Status, &snapshot.LastSync, &snapshot.LastAttempt, &snapshot.Error); err != nil {
-			return nil, fmt.Errorf("scan repo snapshot: %w", err)
-		}
-		snapshots = append(snapshots, snapshot)
-	}
-	return snapshots, rows.Err()
-}
-
-// ApplyRepoSnapshot atomically saves observed rows and the repo's fetch status.
-// Only a complete snapshot is evidence that an absent PR has closed.
-func (s *Store) ApplyRepoSnapshot(repo string, prs []*PullRequest, status, attemptedAt string, fetchError *string) error {
-	if status != "complete" && status != "partial" && status != "unavailable" {
-		return fmt.Errorf("invalid snapshot status: %q", status)
-	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin repo snapshot: %w", err)
-	}
-	defer tx.Rollback()
-	var openNumbers []int
-	for _, pr := range prs {
-		if pr.Repo != repo {
-			return fmt.Errorf("snapshot %s contains PR from %s", repo, pr.Repo)
-		}
-		if err := upsertPR(tx, pr); err != nil {
-			return err
-		}
-		openNumbers = append(openNumbers, pr.Number)
-	}
-	if status == "complete" {
-		if err := prunePRs(tx, repo, openNumbers); err != nil {
-			return err
-		}
-	}
-	if err := setRepoSnapshot(tx, repo, status, attemptedAt, fetchError); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit repo snapshot: %w", err)
 	}
 	return nil
 }
@@ -228,11 +148,11 @@ func (s *Store) GetConfig(key string) (string, error) {
 }
 
 func (s *Store) ListPRs() ([]*PullRequest, error) {
-	rows, err := s.db.Query(`SELECT id, p.repo, number, title, author, author_avatar, url, draft,
+	rows, err := s.db.Query(`SELECT id, repo, number, title, author, author_avatar, url, draft,
 		comment_count, created_at, updated_at, ticket_key, ci_status, review_status, triage_bucket,
 		triage_reason, last_commit_at, last_review_activity_at, approvers, engaged_users,
-		additions, deletions, synced_at, head_sha, COALESCE(s.snapshot_status, 'unavailable') != 'complete'
-		FROM pull_requests p LEFT JOIN sync_state s ON s.repo = p.repo ORDER BY created_at ASC`)
+		additions, deletions, synced_at, head_sha, facts
+		FROM pull_requests ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list PRs: %w", err)
 	}
@@ -245,7 +165,7 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 			&pr.AuthorAvatar, &pr.URL, &pr.Draft, &pr.CommentCount, &pr.CreatedAt, &pr.UpdatedAt,
 			&pr.TicketKey, &pr.CIStatus, &pr.ReviewStatus, &pr.TriageBucket,
 			&pr.TriageReason, &pr.LastCommitAt, &pr.LastReviewActivityAt,
-			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt, &pr.HeadSHA, &pr.SnapshotStale)
+			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt, &pr.HeadSHA, &pr.Facts)
 		if err != nil {
 			return nil, fmt.Errorf("scan PR: %w", err)
 		}
@@ -307,7 +227,7 @@ func (s *Store) ReviewStaleness() (map[string]string, error) {
 	rows, err := s.db.Query(`SELECT p.repo || '#' || p.number,
 			CASE
 				WHEN r.repo IS NULL THEN 'unreviewed'
-				WHEN p.head_sha IS NULL OR p.head_sha = '' OR r.head_sha = '' THEN 'unknown'
+				WHEN p.head_sha IS NULL THEN 'unknown'
 				WHEN r.head_sha = p.head_sha THEN 'current'
 				ELSE 'changed'
 			END
@@ -432,8 +352,8 @@ func (s *Store) ListTeamMemberships() (map[string][]string, error) {
 
 type SlackMapping struct {
 	GithubUsername string
-	SlackUserID    string
-	Timezone       string
+	SlackUserID   string
+	Timezone      string
 }
 
 func (s *Store) SetSlackMapping(githubUsername, slackUserID, timezone string) error {

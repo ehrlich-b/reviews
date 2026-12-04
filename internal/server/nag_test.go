@@ -1,350 +1,545 @@
 package server
 
 import (
-	"errors"
+	"html/template"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ehrlich-b/reviews/internal/db"
-	"github.com/ehrlich-b/reviews/internal/slack"
+	"github.com/ehrlich-b/reviews/internal/nag"
+	reviewsync "github.com/ehrlich-b/reviews/internal/sync"
 )
 
-type fakeSlackClient struct {
-	messages []string
-	sendErr  error
+type fakeSlack struct{ sent []string }
+
+func (f *fakeSlack) SendDM(userID, text string) error {
+	f.sent = append(f.sent, userID)
+	return nil
 }
 
-func (c *fakeSlackClient) SendDM(_ string, text string) error {
-	c.messages = append(c.messages, text)
-	return c.sendErr
-}
+// Tuesday 2026-11-03 14:00 in New York.
+var tuesday2pm = time.Date(2026, 11, 3, 19, 0, 0, 0, time.UTC)
 
-func (c *fakeSlackClient) ListUsers() ([]slack.SlackUser, error) {
-	return nil, nil
-}
-
-type fakePRVerifier struct {
-	states map[string]bool
-	err    error
-	calls  []string
-}
-
-func (v *fakePRVerifier) IsPullRequestOpen(repo string, number int) (bool, error) {
-	key := repo + "#" + strconv.Itoa(number)
-	v.calls = append(v.calls, key)
-	if v.err != nil {
-		return false, v.err
-	}
-	return v.states[key], nil
-}
-
-func TestRunNagExcludesStaleClosedMergedAndResolvedPRs(t *testing.T) {
-	verifier := &fakePRVerifier{states: map[string]bool{
-		"org/repo#1": true,
-		"org/repo#2": false,
-		"org/repo#3": false,
-		"org/repo#4": false,
-	}}
-	server, slackClient, store := testNagServer(t, verifier,
-		testNagPR(1, "still open"),
-		testNagPR(2, "closed remotely"),
-		testNagPR(3, "merged remotely"),
-		testNagPR(4, "resolved remotely"),
-	)
-	defer store.Close()
-
-	server.runNag()
-
-	if len(slackClient.messages) != 1 {
-		t.Fatalf("sent %d messages, want 1", len(slackClient.messages))
-	}
-	message := slackClient.messages[0]
-	if !strings.Contains(message, "still open") {
-		t.Errorf("message did not include open PR: %q", message)
-	}
-	for _, stale := range []string{"closed remotely", "merged remotely", "resolved remotely"} {
-		if strings.Contains(message, stale) {
-			t.Errorf("message included stale PR %q: %q", stale, message)
-		}
-	}
-}
-
-func TestRunNagVerificationFailureSendsNothing(t *testing.T) {
-	server, slackClient, store := testNagServer(t, &fakePRVerifier{err: errors.New("GitHub unavailable")}, testNagPR(1, "old PR"))
-	defer store.Close()
-
-	server.runNag()
-
-	if len(slackClient.messages) != 0 {
-		t.Fatalf("sent %d messages after verification failure", len(slackClient.messages))
-	}
-	lastNag, err := store.GetLastNag("author:alice")
-	if err != nil {
-		t.Fatalf("get last nag: %v", err)
-	}
-	if lastNag != "" {
-		t.Errorf("recorded reminder after verification failure: %q", lastNag)
-	}
-}
-
-func TestRunNagReopenedPRCanRemindAndDailyDedupes(t *testing.T) {
-	verifier := &fakePRVerifier{states: map[string]bool{"org/repo#1": false}}
-	server, slackClient, store := testNagServer(t, verifier, testNagPR(1, "reopened later"))
-	defer store.Close()
-
-	server.runNag()
-	if len(slackClient.messages) != 0 {
-		t.Fatalf("sent %d messages for a closed PR", len(slackClient.messages))
-	}
-
-	verifier.states["org/repo#1"] = true
-	server.runNag()
-	if len(slackClient.messages) != 1 {
-		t.Fatalf("sent %d messages after reopening, want 1", len(slackClient.messages))
-	}
-
-	server.runNag()
-	if len(slackClient.messages) != 1 {
-		t.Fatalf("sent %d messages after repeated same-day run, want 1", len(slackClient.messages))
-	}
-}
-
-func TestRunNagWithoutVerifierSendsNothing(t *testing.T) {
-	server, slackClient, store := testNagServer(t, nil, testNagPR(1, "old PR"))
-	defer store.Close()
-
-	server.runNag()
-
-	if len(slackClient.messages) != 0 {
-		t.Fatalf("sent %d messages without an authoritative verifier", len(slackClient.messages))
-	}
-}
-
-func TestRunNagLogWriteFailureSendsNothingOnRepeatedRuns(t *testing.T) {
-	verifier := &fakePRVerifier{states: map[string]bool{"org/repo#1": true}}
-	server, slackClient, store := testNagServer(t, verifier, testNagPR(1, "old PR"))
-	defer store.Close()
-	if _, err := store.DB().Exec(`CREATE TRIGGER fail_nag_log BEFORE INSERT ON nag_log BEGIN SELECT RAISE(FAIL, 'disk full'); END`); err != nil {
-		t.Fatalf("create nag log failure trigger: %v", err)
-	}
-
-	server.runNag()
-	server.runNag()
-
-	if len(slackClient.messages) != 0 {
-		t.Fatalf("sent %d messages despite durable reminder-log failure", len(slackClient.messages))
-	}
-}
-
-func TestRunNagSendsEachAuthorBeforeVerifyingAnother(t *testing.T) {
-	store, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-	defer store.Close()
-	for _, mapping := range []struct {
-		author string
-		userID string
-	}{
-		{author: "alice", userID: "U1"},
-		{author: "bob", userID: "U2"},
-	} {
-		if err := store.SetSlackMapping(mapping.author, mapping.userID, "Etc/UTC"); err != nil {
-			t.Fatalf("set slack mapping for %s: %v", mapping.author, err)
-		}
-	}
-	for _, pr := range []*db.PullRequest{
-		testNagPRForAuthor(1, "alice", "alice old PR"),
-		testNagPRForAuthor(2, "bob", "bob old PR"),
-	} {
-		if err := store.UpsertPR(pr); err != nil {
-			t.Fatalf("upsert %s#%d: %v", pr.Repo, pr.Number, err)
-		}
-	}
-
-	verifier := &closePreviouslyVerifiedPR{
-		states: map[string]bool{"org/repo#1": true, "org/repo#2": true},
-	}
-	client := &stateCheckingSlackClient{
-		verifier: verifier,
-		prByUser: map[string]string{"U1": "org/repo#1", "U2": "org/repo#2"},
-	}
-	server := &Server{
-		store:            store,
-		slackClient:      client,
-		prVerifier:       verifier,
-		nagThresholdDays: 7,
-		clock:            testNagTime,
-	}
-
-	server.runNag()
-
-	if len(client.sentWhileClosed) != 0 {
-		t.Fatalf("sent reminders for PRs closed after their verification: %v", client.sentWhileClosed)
-	}
-	if len(client.messages) != 2 {
-		t.Fatalf("sent %d messages, want 2", len(client.messages))
-	}
-}
-
-func TestRunNagDedupeSurvivesFreshServersAndExpiresNextDay(t *testing.T) {
-	verifier := &fakePRVerifier{states: map[string]bool{"org/repo#1": true}}
-	server, firstClient, store := testNagServer(t, verifier, testNagPR(1, "old PR"))
-	defer store.Close()
-
-	server.runNag()
-	if len(firstClient.messages) != 1 {
-		t.Fatalf("first server sent %d messages, want 1", len(firstClient.messages))
-	}
-
-	sameDayClient := &fakeSlackClient{}
-	sameDayServer := testNagServerForStore(store, verifier, sameDayClient, testNagTime)
-	sameDayServer.runNag()
-	if len(sameDayClient.messages) != 0 {
-		t.Fatalf("fresh server sent %d duplicate same-day messages", len(sameDayClient.messages))
-	}
-
-	nextDayClient := &fakeSlackClient{}
-	nextDayServer := testNagServerForStore(store, verifier, nextDayClient, func() time.Time {
-		return testNagTime().Add(24 * time.Hour)
-	})
-	nextDayServer.runNag()
-	if len(nextDayClient.messages) != 1 {
-		t.Fatalf("next-day server sent %d messages, want 1", len(nextDayClient.messages))
-	}
-}
-
-func TestRunNagSlackFailureReservesReminderForTheDay(t *testing.T) {
-	verifier := &fakePRVerifier{states: map[string]bool{"org/repo#1": true}}
-	server, failingClient, store := testNagServer(t, verifier, testNagPR(1, "old PR"))
-	defer store.Close()
-	failingClient.sendErr = errors.New("Slack unavailable")
-
-	server.runNag()
-	server.runNag()
-	if len(failingClient.messages) != 1 {
-		t.Fatalf("attempted %d Slack sends after same-day failure, want 1", len(failingClient.messages))
-	}
-
-	sameDayClient := &fakeSlackClient{}
-	testNagServerForStore(store, verifier, sameDayClient, testNagTime).runNag()
-	if len(sameDayClient.messages) != 0 {
-		t.Fatalf("fresh server retried %d same-day Slack failures", len(sameDayClient.messages))
-	}
-}
-
-func TestNewWithoutSlackKeepsDryRunMode(t *testing.T) {
-	store, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-	defer store.Close()
-	if err := store.SetSlackMapping("alice", "U1", "Etc/UTC"); err != nil {
-		t.Fatalf("set slack mapping: %v", err)
-	}
-	if err := store.UpsertPR(testNagPR(1, "old PR")); err != nil {
-		t.Fatalf("upsert PR: %v", err)
-	}
-
-	server := New(store, nil, nil, Config{NagThresholdDays: 7})
-	if server.slackClient != nil {
-		t.Fatal("New retained a non-nil Slack interface with no Slack client")
-	}
-	server.prVerifier = &fakePRVerifier{states: map[string]bool{"org/repo#1": true}}
-	server.clock = testNagTime
-	server.runNag()
-
-	lastNag, err := store.GetLastNag("author:alice")
-	if err != nil {
-		t.Fatalf("get last nag: %v", err)
-	}
-	if lastNag == "" {
-		t.Fatal("no-Slack run did not reserve its dry-run reminder")
-	}
-}
-
-func testNagServer(t *testing.T, verifier pullRequestVerifier, prs ...*db.PullRequest) (*Server, *fakeSlackClient, *db.Store) {
+// bootedServer is the server as it looks right after a restart: SQLite still holds the PR list and
+// sync_state from the previous process (synced a minute before the restart), and the first sync hasn't finished.
+func bootedServer(t *testing.T, st nag.Settings) (*Server, *fakeSlack) {
 	t.Helper()
 	store, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	if err := store.SetSlackMapping("alice", "U1", "Etc/UTC"); err != nil {
-		store.Close()
-		t.Fatalf("set slack mapping: %v", err)
-	}
-	for _, pr := range prs {
-		if err := store.UpsertPR(pr); err != nil {
-			store.Close()
-			t.Fatalf("upsert %s#%d: %v", pr.Repo, pr.Number, err)
+	t.Cleanup(func() { _ = store.Close() })
+	for i, author := range []string{"alice", "bob"} {
+		facts := `{"author":"` + author + `","author_kind":"human","created_at":"2026-10-01T00:00:00Z"}`
+		if err := store.UpsertPR(&db.PullRequest{
+			Repo: "acme/catalog", Number: 10 + i, Title: "old PR", Author: author, URL: "http://x",
+			TriageBucket: "needs_review", CreatedAt: "2026-10-01T00:00:00Z",
+			UpdatedAt: "2026-10-28T00:00:00Z", SyncedAt: "2026-11-03T18:59:00Z", Facts: &facts,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetSlackMapping(author, "U-"+author, "America/New_York"); err != nil {
+			t.Fatal(err)
 		}
 	}
-	client := &fakeSlackClient{}
-	return testNagServerForStore(store, verifier, client, testNagTime), client, store
+	if err := store.SetSyncState("acme/catalog", "2026-11-03T18:59:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	slack := &fakeSlack{}
+	s := &Server{store: store, dm: slack, nagSettings: st, nagThresholdDays: 7, policyRepos: []string{"acme/catalog"},
+		nagReread: func([]nag.Entry) (map[string]bool, error) { return map[string]bool{}, nil }}
+	return s, slack
 }
 
-func testNagPR(number int, title string) *db.PullRequest {
-	return testNagPRForAuthor(number, "alice", title)
-}
+// afternoon runs a tick every 5 minutes from 13:00 to 17:00 New York on Tuesday 11/03, so every send slot passes.
+func afternoon(s *Server) { afternoonOn(s, 3) }
 
-func testNagPRForAuthor(number int, author, title string) *db.PullRequest {
-	return &db.PullRequest{
-		Repo:         "org/repo",
-		Number:       number,
-		Title:        title,
-		Author:       author,
-		URL:          "https://example.test/pull/" + strconv.Itoa(number),
-		CreatedAt:    testNagTime().Add(-8 * 24 * time.Hour).Format(time.RFC3339),
-		TriageBucket: "needs_review",
+// afternoonOn is afternoon on November day, 2026.
+func afternoonOn(s *Server, day int) {
+	ny, _ := time.LoadLocation("America/New_York")
+	for m := 13 * 60; m < 17*60; m += 5 {
+		at := time.Date(2026, 11, day, m/60, m%60, 0, 0, ny)
+		if !s.fullSyncOK.IsZero() {
+			s.fullSyncOK = at // the background sync keeps succeeding
+		}
+		s.nagTick(at)
 	}
 }
 
-func testNagServerForStore(store *db.Store, verifier pullRequestVerifier, client slackClient, clock func() time.Time) *Server {
-	return &Server{
-		store:            store,
-		slackClient:      client,
-		prVerifier:       verifier,
-		nagThresholdDays: 7,
-		clock:            clock,
+func liveSettings() nag.Settings {
+	return nag.Settings{Mode: nag.Live, AdminLogin: "admin-login", Allowlist: map[string]bool{"alice": true, "bob": true}, PublicURL: "https://reviews.example.com"}
+}
+
+// A nag that ran at boot would act on the PR list left in SQLite. With the gate it can't plan or send
+// until this process has completed a sync, however fresh the old rows look.
+func TestBootRaceCannotSend(t *testing.T) {
+	s, slack := bootedServer(t, liveSettings())
+
+	afternoon(s)
+	rows, _ := s.store.ListNagPlan("")
+	if len(slack.sent) != 0 || len(rows) != 0 {
+		t.Fatalf("before the first sync: sent %v, %d plan rows", slack.sent, len(rows))
+	}
+	if !strings.Contains(s.nagLast.Gate, "no full sync") {
+		t.Fatalf("gate reason = %q", s.nagLast.Gate)
+	}
+
+	// The first sync completes; the same ticks may now act.
+	s.fullSyncOK = tuesday2pm
+	s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z") // kept fresh by the background sync
+	afternoon(s)
+	if len(slack.sent) != 2 {
+		t.Fatalf("after the first sync: sent %v, want alice and bob", slack.sent)
 	}
 }
 
-type closePreviouslyVerifiedPR struct {
-	states   map[string]bool
-	previous string
-}
-
-func (v *closePreviouslyVerifiedPR) IsPullRequestOpen(repo string, number int) (bool, error) {
-	key := repo + "#" + strconv.Itoa(number)
-	if v.previous != "" && v.previous != key {
-		v.states[v.previous] = false
+func TestShadowAndOffNeverSend(t *testing.T) {
+	for _, mode := range []nag.Mode{nag.Off, nag.Shadow} {
+		st := liveSettings()
+		st.Mode = mode
+		s, slack := bootedServer(t, st)
+		s.fullSyncOK = tuesday2pm
+		s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
+		afternoon(s)
+		rows, _ := s.store.ListNagPlan("")
+		if len(slack.sent) != 0 {
+			t.Fatalf("%s sent %v", mode, slack.sent)
+		}
+		// Both PRs are open more than 7 days: each author hears it. Nobody is in the pool, so neither is routed, and
+		// neither goes to the admin.
+		if mode == nag.Shadow && countWould(rows) != 2 {
+			t.Fatalf("shadow planned %d lines, want 2", countWould(rows))
+		}
+		if mode == nag.Off && len(rows) != 0 {
+			t.Fatalf("off planned %d rows", len(rows))
+		}
 	}
-	v.previous = key
-	return v.states[key], nil
 }
 
-type stateCheckingSlackClient struct {
-	verifier        *closePreviouslyVerifiedPR
-	prByUser        map[string]string
-	messages        []string
-	sentWhileClosed []string
-}
-
-func (c *stateCheckingSlackClient) SendDM(userID, text string) error {
-	c.messages = append(c.messages, text)
-	if key := c.prByUser[userID]; !c.verifier.states[key] {
-		c.sentWhileClosed = append(c.sentWhileClosed, key)
+func TestNagEnabledFalseWins(t *testing.T) {
+	st := liveSettings()
+	st.Disabled = true
+	s, slack := bootedServer(t, st)
+	s.fullSyncOK = tuesday2pm
+	s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
+	afternoon(s)
+	if len(slack.sent) != 0 {
+		t.Fatalf("NAG_ENABLED=false sent %v", slack.sent)
 	}
+}
+
+func TestAdminOffSwitch(t *testing.T) {
+	s, slack := bootedServer(t, liveSettings())
+	s.adminToken = "secret"
+	s.mux = http.NewServeMux()
+	s.routes()
+	s.fullSyncOK = tuesday2pm
+
+	req := httptest.NewRequest("POST", "/api/admin/nag", strings.NewReader(`{"off":true}`))
+	req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+	rr := httptest.NewRecorder()
+	s.ServeHTTP(rr, req)
+	if rr.Code != 204 {
+		t.Fatalf("off switch status %d", rr.Code)
+	}
+	s.nagTick(tuesday2pm)
+	if rows, _ := s.store.ListNagPlan(""); len(slack.sent) != 0 || len(rows) != 0 {
+		t.Fatalf("after off switch: sent %v, %d rows", slack.sent, len(rows))
+	}
+
+	// /admin/nag-plan needs the admin cookie and reports the mode.
+	rr = httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest("GET", "/admin/nag-plan", nil))
+	if rr.Code != 401 {
+		t.Fatalf("nag-plan without auth: %d", rr.Code)
+	}
+	req = httptest.NewRequest("GET", "/admin/nag-plan", nil)
+	req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+	rr = httptest.NewRecorder()
+	s.ServeHTTP(rr, req)
+	if !strings.Contains(rr.Body.String(), "mode: off") {
+		t.Fatalf("nag-plan body = %q", rr.Body.String())
+	}
+}
+
+// The admin's "they'll review this" writes the same ack rows as /me's "I'll review this", and undoes them.
+func TestAdminNagAck(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	s.adminToken = "secret"
+	s.mux = http.NewServeMux()
+	s.routes()
+	post := func(body string) int {
+		req := httptest.NewRequest("POST", "/api/admin/nag/ack", strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+		rr := httptest.NewRecorder()
+		s.ServeHTTP(rr, req)
+		return rr.Code
+	}
+	acks := func() string {
+		rows, err := s.store.ListNagOptOuts(time.Now().UTC().Format(time.RFC3339))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, o := range rows {
+			if o.Kind == "ack" {
+				out = append(out, o.Login+" "+o.PR)
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	if c := post(`{"login":"carol","prs":["acme/catalog#1","acme/web#2"],"ack":true}`); c != 204 {
+		t.Fatalf("ack status %d", c)
+	}
+	if got := acks(); got != "carol acme/catalog#1,carol acme/web#2" {
+		t.Fatalf("after ack: %q", got)
+	}
+	if c := post(`{"login":"carol","prs":["catalog#3"],"ack":true}`); c != 400 {
+		t.Fatalf("a PR without its owner: status %d", c)
+	}
+	if c := post(`{"login":"carol","prs":["acme/web#2"],"ack":false}`); c != 204 {
+		t.Fatalf("undo status %d", c)
+	}
+	if got := acks(); got != "carol acme/catalog#1" {
+		t.Fatalf("after undo: %q", got)
+	}
+}
+
+// A sync that couldn't fetch every open PR of a policy repo doesn't open the gate.
+func TestTruncatedPolicyRepoIsNotAFullSync(t *testing.T) {
+	s := &Server{policyRepos: []string{"acme/catalog"}}
+	if !s.truncatesPolicy([]string{"acme/catalog"}) || s.truncatesPolicy([]string{"acme/other"}) {
+		t.Fatal("truncation check wrong")
+	}
+}
+
+// requestBob makes alice's PR #10 wait on a requested review from bob.
+func requestBob(t *testing.T, s *Server) {
+	t.Helper()
+	facts := `{"author":"alice","author_kind":"human","created_at":"2026-10-01T00:00:00Z","requested":["bob"]}`
+	if err := s.store.UpsertPR(&db.PullRequest{
+		Repo: "acme/catalog", Number: 10, Title: "old PR", Author: "alice", URL: "http://x",
+		TriageBucket: "needs_review", CreatedAt: "2026-10-01T00:00:00Z",
+		UpdatedAt: "2026-10-28T00:00:00Z", SyncedAt: "2026-11-03T18:59:00Z", Facts: &facts,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Days in shadow plan digests that nobody receives. They aren't missed digests: when the nag goes live, the
+// requested reviewer is told, not skipped for a backup or escalated as if they had ignored two DMs.
+func TestShadowListingsAreNotMisses(t *testing.T) {
+	st := liveSettings()
+	st.Mode = nag.Shadow
+	s, slack := bootedServer(t, st)
+	requestBob(t, s)
+	s.fullSyncOK = tuesday2pm
+	s.store.SetSyncState("acme/catalog", "2026-11-05T21:59:00Z")
+	afternoonOn(s, 3)
+	afternoonOn(s, 4)
+	if len(slack.sent) != 0 {
+		t.Fatalf("shadow sent %v", slack.sent)
+	}
+
+	s.nagSettings = liveSettings()
+	afternoonOn(s, 5)
+	if !contains(slack.sent, "U-bob") {
+		t.Fatalf("live after shadow: sent %v, want bob told about #10", slack.sent)
+	}
+	rows, _ := s.store.ListNagPlan("")
+	for _, r := range rows {
+		if r.Day == "2026-11-05" && r.WouldSend && (strings.Contains(r.Reason, "missed it") || r.Role == "backup") {
+			t.Fatalf("live after shadow planned %s/%s for %s: %s", r.Court, r.Role, r.Recipient, r.Reason)
+		}
+	}
+}
+
+// In live, a first choice who isn't on the allowlist is never DMed, so their planned digests aren't misses either.
+func TestUnsentListingsAreNotMissesInLive(t *testing.T) {
+	st := liveSettings()
+	st.Allowlist = map[string]bool{"alice": true}
+	s, _ := bootedServer(t, st)
+	requestBob(t, s)
+	s.fullSyncOK = tuesday2pm
+	s.store.SetSyncState("acme/catalog", "2026-11-05T21:59:00Z")
+	for day := 3; day <= 5; day++ {
+		afternoonOn(s, day)
+	}
+	rows, _ := s.store.ListNagPlan("")
+	for _, r := range rows {
+		if r.WouldSend && strings.Contains(r.Reason, "missed it") {
+			t.Fatalf("escalated on %s although bob was never DMed: %s", r.Day, r.Reason)
+		}
+	}
+}
+
+func contains(ls []string, s string) bool {
+	for _, l := range ls {
+		if l == s {
+			return true
+		}
+	}
+	return false
+}
+
+func countWould(rows []db.NagPlanRow) int {
+	n := 0
+	for _, r := range rows {
+		if r.WouldSend {
+			n++
+		}
+	}
+	return n
+}
+
+// Just before sending, PRs that closed or changed court since the sync are dropped.
+func TestRereadDropsClosedAndMovedPRs(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	fetch := func(keys []string) (map[string]reviewsync.Fresh, error) {
+		base := nag.Facts{Author: "alice", AuthorKind: "human", CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)}
+		reviewed := base
+		reviewed.Reviews = []nag.Review{{Login: "carol", State: "APPROVED", At: tuesday2pm}}
+		return map[string]reviewsync.Fresh{
+			"acme/catalog#10": {Open: true, Title: "old PR", Facts: reviewed}, // approved since: author's court now
+			"acme/catalog#11": {Open: false, Title: "old PR", Facts: base},    // merged
+			"acme/catalog#12": {Open: true, Title: "old PR", Facts: base},     // unchanged (not in DB: compared to zero)
+		}, nil
+	}
+	changed, err := s.rereadFrom(fetch)([]nag.Entry{
+		{Repo: "acme/catalog", Number: 10}, {Repo: "acme/catalog", Number: 11},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed["acme/catalog#10"] || !changed["acme/catalog#11"] {
+		t.Fatalf("changed = %v", changed)
+	}
+
+	unchanged, _ := s.rereadFrom(func(keys []string) (map[string]reviewsync.Fresh, error) {
+		return map[string]reviewsync.Fresh{"acme/catalog#10": {Open: true, Title: "old PR",
+			Facts: nag.Facts{Author: "alice", AuthorKind: "human", CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)}}}, nil
+	})([]nag.Entry{{Repo: "acme/catalog", Number: 10}})
+	if unchanged["acme/catalog#10"] {
+		t.Fatal("an unchanged PR was dropped")
+	}
+}
+
+func TestNotMeLink(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	s.adminToken = "secret"
+	s.mux = http.NewServeMux()
+	s.routes()
+	until := time.Now().AddDate(0, 0, 3).UTC().Format("2006-01-02")
+	sig := s.nagLinks().Sign("notme", "bob", "acme/catalog#10", until)
+	q := "/nag/notme?login=bob&pr=acme%2Fcatalog%2310&until=" + until + "&sig=" + sig
+
+	// GET only asks; a link preview can't opt anyone out.
+	rr := httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest("GET", q, nil))
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "<form method=\"post\">") {
+		t.Fatalf("GET = %d %q", rr.Code, rr.Body.String())
+	}
+	if o, _ := s.store.ListNagOptOuts("2026-01-01T00:00:00Z"); len(o) != 0 {
+		t.Fatalf("GET recorded %v", o)
+	}
+	rr = httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest("POST", q, nil))
+	if o, _ := s.store.ListNagOptOuts("2026-01-01T00:00:00Z"); rr.Code != 200 || len(o) != 1 || o[0].Kind != "notme" {
+		t.Fatalf("POST = %d, opt-outs %v", rr.Code, o)
+	}
+	rr = httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest("POST", "/nag/mute?login=bob&for=always&until="+until+"&sig="+sig, nil))
+	if rr.Code != 403 {
+		t.Fatalf("mute with a not-me signature = %d, want 403", rr.Code)
+	}
+}
+
+// Links in a DM expire: a forwarded or leaked one can't mute someone or re-route their PR months later.
+func TestNagLinksExpire(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	s.adminToken = "secret"
+	s.mux = http.NewServeMux()
+	s.routes()
+	old := time.Now().AddDate(0, 0, -1).UTC().Format("2006-01-02")
+	for _, q := range []string{
+		"/nag/mute?login=bob&for=always&until=" + old + "&sig=" + s.nagLinks().Sign("mute", "bob", "always", old),
+		"/nag/mute?login=bob&for=always&sig=" + s.nagLinks().Sign("mute", "bob", "always"),
+	} {
+		for _, method := range []string{"GET", "POST"} {
+			rr := httptest.NewRecorder()
+			s.ServeHTTP(rr, httptest.NewRequest(method, q, nil))
+			if rr.Code != 403 {
+				t.Fatalf("%s %s = %d, want 403", method, q, rr.Code)
+			}
+		}
+	}
+	if o, _ := s.store.ListNagOptOuts("2026-01-01T00:00:00Z"); len(o) != 0 {
+		t.Fatalf("expired link recorded %v", o)
+	}
+	// A rendered DM has no mute links, only its page link, which expires 30 days out.
+	msg := nag.Links{BaseURL: "https://x", Secret: "secret", Now: tuesday2pm}.Render("bob", nil, 0)
+	if strings.Contains(msg, "/nag/mute") || !strings.Contains(msg, "Manage your reviews: <https://x/me?user=bob&sig=2026-12-03.") {
+		t.Fatalf("DM links wrong: %s", msg)
+	}
+}
+
+// A later failed or partial sync shuts the gate again, and a full sync that's gone stale does too.
+func TestGateClosesAfterBadSync(t *testing.T) {
+	s, slack := bootedServer(t, liveSettings())
+	s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
+	s.fullSyncOK = time.Time{} // what runSync leaves after a failed or truncated sync
+	afternoon(s)
+	if rows, _ := s.store.ListNagPlan(""); len(slack.sent) != 0 || len(rows) != 0 {
+		t.Fatalf("after a bad sync: sent %v, %d rows", slack.sent, len(rows))
+	}
+	g := nag.CheckGate(nag.GateInput{Now: tuesday2pm, FullSyncOK: tuesday2pm.Add(-31 * time.Minute),
+		PolicyRepos: []string{"r"}, RepoSynced: map[string]time.Time{"r": tuesday2pm}})
+	if g.Open {
+		t.Fatal("gate open on a 31-minute-old full sync")
+	}
+}
+
+// /nag plans on request but never builds a Tick: even with the nag live, the gate open and everyone mapped, a
+// page view sends nothing and writes no nag_plan row.
+func TestNagPageCannotSend(t *testing.T) {
+	s, slack := bootedServer(t, liveSettings())
+	s.fullSyncOK = time.Now()
+	s.store.SetSyncState("acme/catalog", time.Now().UTC().Format(time.RFC3339))
+	s.tmpl = template.Must(template.New("").Funcs(template.FuncMap{"join": strings.Join}).ParseFS(templatesFS, "templates/nag.html"))
+	for i := 0; i < 2; i++ {
+		rr := httptest.NewRecorder()
+		s.handleNagPage(rr, httptest.NewRequest("GET", "/nag", nil))
+		if rr.Code != 200 || !strings.Contains(rr.Body.String(), "alice") {
+			t.Fatalf("GET /nag = %d\n%s", rr.Code, rr.Body.String())
+		}
+	}
+	if len(slack.sent) != 0 {
+		t.Fatalf("the page sent %v", slack.sent)
+	}
+	if rows, _ := s.store.ListNagPlan(""); len(rows) != 0 {
+		t.Fatalf("the page wrote %d nag_plan rows", len(rows))
+	}
+}
+
+func nagPageAt(t *testing.T, s *Server, now time.Time) (*nagPageData, string) {
+	t.Helper()
+	s.tmpl = template.Must(template.New("").Funcs(template.FuncMap{"join": strings.Join}).ParseFS(templatesFS, "templates/nag.html"))
+	d, err := s.nagPage(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := s.tmpl.ExecuteTemplate(&b, "nag", d); err != nil {
+		t.Fatal(err)
+	}
+	return d, b.String()
+}
+
+// Every nag on the page says when it fires: the recipient's slot (zoe 14:19 New York), or the time
+// the tick recorded when it really decided to send today. The DM shows with no signed link, its title escaped.
+func TestNagPageSaysWhen(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	facts := `{"author":"zoe","author_kind":"human","created_at":"2026-10-01T00:00:00Z"}`
+	if err := s.store.UpsertPR(&db.PullRequest{Repo: "acme/catalog", Number: 10, Title: `<b>bold</b> & "q"`, Author: "zoe",
+		URL: "http://x", TriageBucket: "needs_review", CreatedAt: "2026-10-01T00:00:00Z", UpdatedAt: "2026-10-28T00:00:00Z",
+		SyncedAt: "2026-11-03T18:59:00Z", Facts: &facts}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.InsertNagPlan([]db.NagPlanRow{{RunID: "r", At: "2026-11-03T18:47:00Z", Day: "2026-11-03", Mode: "shadow",
+		Recipient: "bob", Repo: "acme/catalog", Number: 11, Court: "author", Role: "open-too-long", WouldSend: true}}); err != nil {
+		t.Fatal(err)
+	}
+	d, html := nagPageAt(t, s, tuesday2pm)
+	if len(d.Nags) != 2 || d.Nags[0].Login != "bob" || d.Nags[0].When != "would have nagged Tue 1:47 PM ET" ||
+		d.Nags[1].Login != "zoe" || d.Nags[1].When != "would nag Tue 2:19 PM ET" {
+		t.Fatalf("nags = %+v", d.Nags)
+	}
+	for _, pp := range d.People {
+		for _, l := range pp.Lines {
+			if l.When == "" {
+				t.Fatalf("%s's line %s has no time", pp.Login, l.PR)
+			}
+		}
+	}
+	for _, bad := range []string{"sig=", "/nag/notme", "/nag/mute", "<b>bold</b>"} {
+		if strings.Contains(html, bad) {
+			t.Fatalf("/nag contains %q", bad)
+		}
+	}
+	if !strings.Contains(html, "&lt;b&gt;bold&lt;/b&gt; &amp; &#34;q&#34;") {
+		t.Fatal("title not escaped once")
+	}
+}
+
+// A struck author gets no nag and no time, and is listed once as struck.
+func TestNagPageStruck(t *testing.T) {
+	s, _ := bootedServer(t, liveSettings())
+	if err := s.store.SetNagOptOut(db.NagOptOut{Login: "alice", Kind: "away", Until: "9999-01-01T00:00:00Z", At: "2026-11-01T00:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	d, html := nagPageAt(t, s, tuesday2pm)
+	for _, n := range d.Nags {
+		if n.Login == "alice" {
+			t.Fatalf("nags = %+v", d.Nags)
+		}
+	}
+	for _, pp := range d.People {
+		if pp.Login == "alice" {
+			t.Fatal("struck alice has a row")
+		}
+	}
+	if strings.Count(html, "alice: struck") != 1 || strings.Contains(html, "alice: away") {
+		t.Fatalf("excluded %+v", d.Excluded)
+	}
+}
+
+// A line that comes due after someone's slot isn't in that day's DM.
+func TestFirstDMKeepsTheEarliestDay(t *testing.T) {
+	ny := time.FixedZone("ET", -5*3600)
+	fri := time.Date(2026, 11, 6, 13, 25, 0, 0, ny)
+	mon := time.Date(2026, 11, 9, 13, 25, 0, 0, ny)
+	es := []nag.Entry{{Number: 1}, {Number: 2}, {Number: 3}}
+	when := map[int]time.Time{1: fri, 2: mon, 3: fri}
+	got := firstDM(es, func(e nag.Entry) time.Time { return when[e.Number] }, ny)
+	if len(got) != 2 || got[0].Number != 1 || got[1].Number != 3 {
+		t.Fatalf("got %+v: want PRs 1 and 3, not Monday's PR 2", got)
+	}
+}
+
+type textSlack struct{ to, text []string }
+
+func (f *textSlack) SendDM(userID, text string) error {
+	f.to, f.text = append(f.to, userID), append(f.text, text)
 	return nil
 }
 
-func (c *stateCheckingSlackClient) ListUsers() ([]slack.SlackUser, error) {
-	return nil, nil
-}
-
-func testNagTime() time.Time {
-	return time.Date(2026, time.October, 5, 14, 0, 0, 0, time.UTC)
+// A redirected DM is read by the redirect recipient, not the person it names, so it carries no signed "not me" or
+// mute link; the same DM in live does.
+func TestRedirectDMsCarryNoOptOutLinks(t *testing.T) {
+	for _, mode := range []nag.Mode{nag.Live, nag.Redirect} {
+		st := liveSettings()
+		st.Mode, st.RedirectSlackID = mode, "U-dry"
+		s, _ := bootedServer(t, st)
+		ts := &textSlack{}
+		s.dm, s.adminToken, s.publicURL = ts, "secret", "https://reviews.example.com"
+		s.fullSyncOK = tuesday2pm
+		s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
+		afternoon(s)
+		if len(ts.text) == 0 {
+			t.Fatalf("%s: nothing sent", mode)
+		}
+		for i, text := range ts.text {
+			signed := strings.Contains(text, "sig=") || strings.Contains(text, "/nag/notme") || strings.Contains(text, "/nag/mute")
+			if mode == nag.Redirect && (signed || ts.to[i] != "U-dry") {
+				t.Fatalf("redirect DM to %s has links=%v: %q", ts.to[i], signed, text)
+			}
+			if mode == nag.Live && !signed {
+				t.Fatalf("live DM has no opt-out link, so this test proves nothing: %q", text)
+			}
+		}
+	}
 }

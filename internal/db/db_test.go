@@ -60,11 +60,11 @@ func pruneSurvivors(t *testing.T, s *Store) map[string]string {
 // all their data; other repos are untouched regardless of number overlap.
 func TestPrunePRsRetainsOnlyOpenNumbers(t *testing.T) {
 	s := testStore(t)
-	repo := "slidehq/cloud"
-	other := "slidehq/api"
+	repo := "acme/catalog"
+	other := "acme/api"
 
 	for n := 1; n <= 5; n++ {
-		insertPR(t, s, repo, n, fmt.Sprintf("cloud #%d", n))
+		insertPR(t, s, repo, n, fmt.Sprintf("catalog #%d", n))
 	}
 	insertPR(t, s, other, 1, "api #1")
 	insertPR(t, s, other, 2, "api #2")
@@ -74,11 +74,11 @@ func TestPrunePRsRetainsOnlyOpenNumbers(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"slidehq/cloud#1": "cloud #1",
-		"slidehq/cloud#3": "cloud #3",
-		"slidehq/cloud#5": "cloud #5",
-		"slidehq/api#1":   "api #1",
-		"slidehq/api#2":   "api #2",
+		"acme/catalog#1": "catalog #1",
+		"acme/catalog#3": "catalog #3",
+		"acme/catalog#5": "catalog #5",
+		"acme/api#1":     "api #1",
+		"acme/api#2":     "api #2",
 	}
 	got := pruneSurvivors(t, s)
 	if len(got) != len(want) {
@@ -96,9 +96,9 @@ func TestPrunePRsRetainsOnlyOpenNumbers(t *testing.T) {
 // is truly absent from the open list are pruned.
 func TestPrunePRsOpenNumbersNotInDBAreHarmless(t *testing.T) {
 	s := testStore(t)
-	repo := "slidehq/cloud"
+	repo := "acme/catalog"
 	for n := 1; n <= 3; n++ {
-		insertPR(t, s, repo, n, fmt.Sprintf("cloud #%d", n))
+		insertPR(t, s, repo, n, fmt.Sprintf("catalog #%d", n))
 	}
 
 	if err := s.PrunePRs(repo, []int{1, 99}); err != nil {
@@ -106,8 +106,8 @@ func TestPrunePRsOpenNumbersNotInDBAreHarmless(t *testing.T) {
 	}
 
 	got := pruneSurvivors(t, s)
-	if len(got) != 1 || got["slidehq/cloud#1"] != "cloud #1" {
-		t.Errorf("survivors = %v, want only slidehq/cloud#1", got)
+	if len(got) != 1 || got["acme/catalog#1"] != "catalog #1" {
+		t.Errorf("survivors = %v, want only acme/catalog#1", got)
 	}
 }
 
@@ -116,10 +116,10 @@ func TestPrunePRsOpenNumbersNotInDBAreHarmless(t *testing.T) {
 // but must never touch another repo's rows.
 func TestPrunePRsEmptyOpenListDeletesRepoOnly(t *testing.T) {
 	s := testStore(t)
-	repo := "slidehq/cloud"
-	other := "slidehq/api"
-	insertPR(t, s, repo, 1, "cloud #1")
-	insertPR(t, s, repo, 2, "cloud #2")
+	repo := "acme/catalog"
+	other := "acme/api"
+	insertPR(t, s, repo, 1, "catalog #1")
+	insertPR(t, s, repo, 2, "catalog #2")
 	insertPR(t, s, other, 1, "api #1")
 	insertPR(t, s, other, 2, "api #2")
 
@@ -129,8 +129,8 @@ func TestPrunePRsEmptyOpenListDeletesRepoOnly(t *testing.T) {
 
 	got := pruneSurvivors(t, s)
 	want := map[string]string{
-		"slidehq/api#1": "api #1",
-		"slidehq/api#2": "api #2",
+		"acme/api#1": "api #1",
+		"acme/api#2": "api #2",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("survivors = %v, want %v", got, want)
@@ -139,5 +139,24 @@ func TestPrunePRsEmptyOpenListDeletesRepoOnly(t *testing.T) {
 		if got[k] != v {
 			t.Errorf("row %s = %q, want %q", k, got[k], v)
 		}
+	}
+}
+
+// An escalation to the admin isn't a review they were handed, so it must not make them sticky for the PR or count as a miss.
+func TestNagListingsLeaveOutEscalations(t *testing.T) {
+	s := testStore(t)
+	row := func(login, court, role string) NagPlanRow {
+		return NagPlanRow{RunID: "r", At: "2026-11-04T15:00:00Z", Day: "2026-11-04", Mode: "shadow", Recipient: login,
+			Repo: "acme/catalog", Number: 9, Court: court, Role: role, Reason: "x", WouldSend: true}
+	}
+	if err := s.InsertNagPlan([]NagPlanRow{row("bob", "reviewer", "routed"), row("admin-login", "escalation", "escalation")}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.NagListings("2026-11-01T00:00:00Z", "shadow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got["acme/catalog#9|bob"]) != 1 {
+		t.Fatalf("listings %v: want only bob", got)
 	}
 }

@@ -15,6 +15,9 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
+// busyTimeoutMS is how long a write waits for another connection's lock.
+const busyTimeoutMS = 5000
+
 type Store struct {
 	db *sql.DB
 }
@@ -26,7 +29,13 @@ func Open(dsn string) (*Store, error) {
 		return nil, fmt.Errorf("create db dir: %w", err)
 	}
 
-	db, err := sql.Open("sqlite", dsn)
+	// Every pooled connection waits up to busyTimeoutMS for another writer's lock instead of failing at once with
+	// SQLITE_BUSY: the sync, the nag tick and the #reviews reader each write on their own schedule.
+	open := dsn
+	if !strings.Contains(open, "?") {
+		open += fmt.Sprintf("?_pragma=busy_timeout(%d)", busyTimeoutMS)
+	}
+	db, err := sql.Open("sqlite", open)
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)
 	}
