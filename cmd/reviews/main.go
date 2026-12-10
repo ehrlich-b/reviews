@@ -32,6 +32,8 @@ func main() {
 		case "import-seed":
 			importSeedCmd(os.Args[2:])
 			return
+		case "chunk":
+			os.Exit(chunkCmd(os.Args[2:]))
 		}
 	}
 	serveCmd()
@@ -129,6 +131,7 @@ func serveCmd() {
 		PostedFile:       strings.TrimSpace(os.Getenv("NAG_REVIEWS_POSTED_FILE")),
 		PostedSince:      postedSince,
 		ReviewsChannel:   strings.TrimSpace(os.Getenv("NAG_REVIEWS_CHANNEL")),
+		ChunkResultsDir:  strings.TrimSpace(os.Getenv("CHUNK_RESULTS_DIR")),
 	}
 	// Team channels: each read like #reviews, from its own start date; a PR posted there and not in
 	// #reviews is that team's rotation PR. A malformed list reads no team channel.

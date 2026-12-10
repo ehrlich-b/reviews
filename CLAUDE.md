@@ -5,7 +5,8 @@ DESIGN.md has the triage model; METRICS.md defines every `/metrics` series.
 
 ## Shape
 
-- One Go binary (`cmd/reviews`): `serve` (default), `sync`, `import-seed`.
+- One Go binary (`cmd/reviews`): `serve` (default), `sync`, `import-seed`, `chunk`.
+- `internal/chunk`: pure PR chopper (diff plus base and head readers in, chunk document out); rules in `rules.json`.
 - `internal/giteaapi`: read-only Gitea REST client. `internal/sync`: reads the GitHub mirror on Gitea into SQLite,
   parses what the bridge writes (`mirror.go`, `identity.go`) and classifies PRs.
 - `internal/db`: SQLite (modernc.org/sqlite, no CGO), WAL, foreign keys; migrations in `internal/db/migrations`.

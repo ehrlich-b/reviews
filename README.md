@@ -23,6 +23,8 @@ Open http://localhost:8080.
 ./reviews --port 3000 --db ./reviews.db   # custom port and database
 ./reviews sync [--verbose]                # one-shot sync, print a summary
 ./reviews import-seed history-seed.json   # once: PR history from before the mirror began
+./reviews chunk --git-dir DIR --base-sha SHA --head-sha SHA [--diff FILE] [--repo OWNER/NAME --number N]
+                                          # one PR head's review chunks as JSON (see internal/chunk)
 ```
 
 ## What it does
@@ -33,6 +35,14 @@ Open http://localhost:8080.
 - `/metrics`: review-load and wait-time series for Prometheus (see METRICS.md).
 - `/nag`, `/me`, `/admin`: the review nag's plan, each reviewer's own page, and admin tools.
 - The nag (off by default) routes PRs waiting for review to reviewers by fair share and DMs them on Slack once a day.
+- `reviews chunk` splits one PR head's diff (merge base to head) into chunks a reviewer must read, may skim or need
+  not read, each with a reason: Go by top-level declaration, other files by hunk context, file rules as data in
+  `internal/chunk/rules.json`. Test code folds only when it is new (a Go declaration that doesn't exist on base, or
+  a whole new file); any change to existing test code is review. No model call, no network, no code text in its
+  output: a Go chunk's symbol is the declaration's name, every other chunk's symbol is null. The review runner
+  stores the result per head; `GET /api/prs/{owner}/{repo}/{number}/chunks` serves the latest, with `stale: true`
+  when the PR has moved past the head it chunked and `synced_head_sha`, the head the last sync saw (null when the
+  PR isn't in the database), so a reader can tell chunks ahead of the sync from chunks behind it.
 
 ## Configuration
 
@@ -48,6 +58,7 @@ Everything site-specific comes from the environment. No site setting has a defau
 | `GITEA_ORG` | The Gitea org the mirrored repos live in (default `github`). | `github` |
 | `GITHUB_ORGS` | The GitHub org(s) the mirror stands for, comma-separated. Empty: no sync. | `acme` |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` | Optional Jira, for ticket titles. | `https://acme.example.com` |
+| `CHUNK_RESULTS_DIR` | Optional: the review runner's results tree, read for `GET /api/prs/{owner}/{repo}/{number}/chunks` (`OWNER/REPO/N/chunks/latest.json`). Unset: that route answers 404. | `/var/lib/review-runner/results` |
 | `RISK_TIERS_PATH` | Optional JSON file of risk tiers per open PR (`{"prs":[{"repo":"api","github":12,"tier":"high"}]}`); shows a badge and tightens nag thresholds. | `/var/lib/tiers/last-run.json` |
 
 ### Identity
