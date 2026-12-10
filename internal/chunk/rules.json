@@ -1,0 +1,31 @@
+{
+  "comment": "The chunker's file rules, first match wins. Within one rule every field given must hold; each list matches any of its entries. names, globs, suffixes and contains look at the file's base name; exts at its lowercased extension; dirs at any directory segment of its path. base_generated: the base version carries Go's generated-code header and the head still does (or the file is deleted); header_removed: the base carries it and the head doesn't. test: a chunk of the rule's files folds only when it has no base side (in Go a declaration that doesn't exist on base; in any other file, only when the whole file is new) and the PR has a review-class code chunk; any other test change is review (\"change to existing test code\"), so an added skip, early return or build constraint in an existing test is read.",
+  "rules": [
+    {"class": "review", "reason": "dependency manifest",
+     "names": ["go.mod", "package.json", "pyproject.toml", "Cargo.toml", "Gemfile"]},
+    {"class": "review", "reason": "dependency manifest", "globs": ["requirements*.txt"]},
+    {"class": "review", "reason": "code owners", "names": ["CODEOWNERS"]},
+    {"class": "review", "reason": "agent instructions", "names": ["CLAUDE.md", "AGENTS.md", "SKILL.md"]},
+    {"class": "review", "reason": "prompt or agent instructions", "exts": [".md"],
+     "dirs": ["prompts", "ruleset", "skills", "agents", ".claude", ".agents"]},
+
+    {"class": "exclude", "reason": "lockfile",
+     "names": ["go.sum", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Cargo.lock"]},
+    {"class": "exclude", "reason": "generated file suffix",
+     "suffixes": [".pb.go", "_grpc.pb.go", ".pb.gw.go", ".connect.go", "_pb2.py", "_pb2.pyi", ".min.js", ".min.css"]},
+    {"class": "review", "reason": "generated header removed", "header_removed": true},
+    {"class": "exclude", "reason": "generated header on base", "base_generated": true},
+    {"class": "exclude", "reason": "binary", "binary": true},
+
+    {"class": "fold", "reason": "new test code", "test": true,
+     "suffixes": ["_test.go", "_test.py"], "globs": ["test_*.py"], "contains": [".test.", ".spec."]},
+    {"class": "fold", "reason": "new test code", "test": true, "dirs": ["testdata", "__tests__", "e2e", "fixtures"]},
+    {"class": "fold", "reason": "docs", "exts": [".md", ".mdx", ".txt", ".rst",
+     ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico"]},
+    {"class": "fold", "reason": "docs", "dirs": ["docs"]},
+    {"class": "fold", "reason": "vendored", "dirs": ["vendor"]},
+    {"class": "fold", "reason": "generated header on a new file", "new_generated": true},
+
+    {"class": "review", "reason": "code", "any": true}
+  ]
+}

@@ -189,6 +189,20 @@ func (s *Store) RecordReview(repo string, number int, headSHA, verdict, notes, r
 	return nil
 }
 
+// PRHeadSHA is the head the last sync saw for an open PR; "" when the PR isn't stored (closed, or never synced) or
+// its head is unknown.
+func (s *Store) PRHeadSHA(repo string, number int) (string, error) {
+	var head sql.NullString
+	err := s.db.QueryRow(`SELECT head_sha FROM pull_requests WHERE repo = ? AND number = ?`, repo, number).Scan(&head)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("PR head: %w", err)
+	}
+	return head.String, nil
+}
+
 func (s *Store) GetReviewState(repo string, number int) (*ReviewState, error) {
 	rs := &ReviewState{}
 	err := s.db.QueryRow(`SELECT repo, number, head_sha, verdict, notes, reviewed_at
