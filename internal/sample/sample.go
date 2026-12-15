@@ -51,7 +51,7 @@ func Load(store *db.Store, file string) error {
 		if err := store.UpsertPR(row); err != nil {
 			return fmt.Errorf("sample: %w", err)
 		}
-		ref := db.PRRefs{Repo: p.Repo, Number: p.Number, Head: p.HeadRef, Base: p.BaseRef, UpdatedAt: p.PushedAt}
+		ref := db.PRRefs{Repo: p.Repo, Number: p.Number, Head: p.HeadRef, Base: p.BaseRef, UpdatedAt: p.PushedAt, HeadSHA: p.HeadSHA}
 		if p.BaseRef != in.DefaultBranch {
 			ref.StackBase = p.BaseRef
 		}

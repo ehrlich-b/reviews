@@ -143,6 +143,11 @@ func (s *Syncer) Run(verbose bool, orgs []string) (*Summary, error) {
 		if err := s.store.PrunePRs(st.full, openNumbers); err != nil {
 			return nil, fmt.Errorf("prune %s: %w", st.full, err)
 		}
+		// After the rows, and only for a complete repo: a retargeted base beside the still-open row of the PR that merged
+		// splits a stack into sets that never existed.
+		if err := s.storeRefs(st.name, st.records); err != nil {
+			return nil, fmt.Errorf("refs %s: %w", st.full, err)
+		}
 		if err := s.store.SetSyncState(st.full, stamp); err != nil {
 			return nil, fmt.Errorf("sync state %s: %w", st.full, err)
 		}

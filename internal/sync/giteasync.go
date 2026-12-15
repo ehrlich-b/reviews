@@ -26,7 +26,8 @@ type repoState struct {
 	open       []giteaapi.Pull
 	touched    map[int]bool // Gitea PRs whose record must be rebuilt
 	complete   bool
-	ruleOK     bool // the stored last-commit dates follow commitRule; else open PRs' are recomputed once
+	records    map[int]*giteaRecord // every stored PR by GitHub number, once storeRecords has run
+	ruleOK     bool                 // the stored last-commit dates follow commitRule; else open PRs' are recomputed once
 }
 
 // syncGiteaRepo reads one repo. complete is false when the open list or a closed PR couldn't be read: the caller
@@ -439,9 +440,7 @@ func (s *Syncer) storeRecords(st *repoState) (open []*giteaRecord, err error) {
 	if err := s.store.UpsertStatsPRs(stat); err != nil {
 		return nil, err
 	}
-	if err := s.storeRefs(st.name, byNumber); err != nil {
-		return nil, err
-	}
+	st.records = byNumber
 	for _, rec := range open {
 		if err := s.addStoredReviews(rec); err != nil {
 			return nil, err
@@ -565,7 +564,7 @@ func isDefaultBranch(ref, def string) bool {
 // refsOf is a record's branches for pr_refs (stacks): its head, its base, and the base as a stack base
 // when it isn't the default branch.
 func (r *giteaRecord) refsOf(def, now string) db.PRRefs {
-	out := db.PRRefs{Repo: r.stats.Repo, Number: r.mirror.Number, Head: r.mirror.HeadRef, Base: r.mirror.BaseRef, UpdatedAt: now}
+	out := db.PRRefs{Repo: r.stats.Repo, Number: r.mirror.Number, Head: r.mirror.HeadRef, Base: r.mirror.BaseRef, UpdatedAt: now, HeadSHA: r.pull.Head.Sha}
 	// GitHub's base now (the header), else the Gitea PR's base from when the bridge created it: a PR GitHub already
 	// retargeted to main before this binary first saw it keeps its stack base when Gitea still has the old one.
 	for _, b := range []string{out.Base, r.mirror.GiteaBase} {
