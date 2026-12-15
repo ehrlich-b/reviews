@@ -1,6 +1,7 @@
 # Sets and reviews API
 
-One review per set of pull requests, read from what the review runner stored. Nothing here runs a review.
+One review per set of pull requests, read from what the review runner stored. Nothing here runs a review: a kick asks the
+runner's scheduler for one.
 
 To build a UI, start a local server with made-up data:
 
@@ -15,13 +16,13 @@ reviewed; `web-21` has no review.
 
 ## Access
 
-Every call needs `Authorization: Bearer <token>`, the service's `RESULTS_API_TOKEN`.
+Every call needs `Authorization: Bearer <token>`: the service's `RESULTS_API_TOKEN` to read, its `RESULTS_KICK_TOKEN` to kick.
 
 | Answer | When |
 |---|---|
 | 401 | The token is missing or wrong. |
 | 404 without `status` | The service has no `RESULTS_API_TOKEN` or no `CHUNK_RESULTS_DIR`. |
-| 404 with `status` | There is no finished review. `status` is the queue's: `none`, `running` or `failed`; `done` when the set's review doesn't cover the PR you asked for. |
+| 404 with `status` | There is no finished review. `status` is the queue's: `none`, `pending`, `running` or `failed`; `done` when the set's review doesn't cover the PR you asked for. `next` says whether one is coming. |
 | 400 | A malformed id, PR or `format`. |
 | 500 | The results tree, a status file or a finished review can't be read. A status file with damaged content is `failed`, not a 500. |
 
@@ -30,7 +31,8 @@ pages you publish.
 
 ## `GET /api/sets`
 
-Every set with an open, posted PR, the newest post first.
+Every set with an open, posted PR, the newest post first. `?ticket=ABC-123` keeps the sets whose `tickets` hold that key:
+a set's id is only its lowest one.
 
 - A set is the open, non-draft PRs that share a ticket key (the first in the title) or are stacked on each other (one's base branch is
   the other's head branch, same repo). Being posted in one message joins nothing.
@@ -42,7 +44,9 @@ Every set with an open, posted PR, the newest post first.
   from when the sync first saw it.
 - `review` describes `review.revision`. It is `done` with `stale: false` when a finished review read every target at the
   head it has now. Else it is the current revision's attempt when there is one, else the newest finished review with
-  `stale: true`. While a new revision is `running`, the older review is still served below.
+  `stale: true`. While a new revision is `running`, the older review is still served below. `status` is `pending` when
+  nothing is stored yet and a review is coming, `none` when none is.
+- `next` is the review to come (below).
 
 ### When a PR leaves, and when the id changes
 
@@ -54,6 +58,28 @@ Every set with an open, posted PR, the newest post first.
   id it is stored under.
 - **The old id still answers**, with the whole review as it was, the merged PRs included, and `current_revision: null`.
   `GET /api/prs/{owner}/{repo}/{number}/review` finds it too when you only know the merged PR.
+
+### `next`: the review to come
+
+Every set here, both review routes and their 404s carry it. A set with an old review and a new one due says
+`status: done`, `stale: true` and `next.state: pending`.
+
+| Field | |
+|---|---|
+| `state` | `pending`, `running`, or `none`: no review is coming. |
+| `reason` | Why it waits, or why none is coming: see below. Null when there is nothing to say. |
+| `not_before` | When the scheduler may start it, if that is known, else null. |
+| `kicked_at` | The kick it waits with or runs for, else null. |
+
+| `reason` | |
+|---|---|
+| `quiet` | It waits until nobody has pushed or posted for a while. |
+| `set_limit` | It had its automatic reviews for today. A kick skips this. |
+| `budget` | The day's amount or number of runs is used up. A kick doesn't skip this. |
+| `queued` | It is due, and starts when a place is free. |
+| `off` | Reviews are off, or only kicked sets are reviewed and nobody kicked this one. |
+| `not_covered` | The scheduler doesn't review it: too old, too many PRs, or not an open posted set. |
+| `unknown` | The scheduler has written nothing in the last 20 minutes, or nothing about this revision yet. |
 
 The sample's answer, cut to one set:
 
@@ -122,6 +148,12 @@ The sample's answer, cut to one set:
         "stale": true,
         "verdict": "request_changes",
         "finished_at": "2026-01-12T15:29:41Z"
+      },
+      "next": {
+        "state": "none",
+        "reason": "unknown",
+        "not_before": null,
+        "kicked_at": null
       }
     }
   ]
@@ -333,6 +365,12 @@ Cut to two PRs, one finding and two chunks:
     "scorer_model": "example-small-model",
     "seconds": 591,
     "cost_usd": 6.33
+  },
+  "next": {
+    "state": "none",
+    "reason": "unknown",
+    "not_before": null,
+    "kicked_at": null
   }
 }
 ```
@@ -487,9 +525,60 @@ set (merged, closed) gets the newest review that read it. A finding that names n
   },
   "overview": {
     "verdict": "request_changes"
+  },
+  "next": {
+    "state": "none",
+    "reason": "unknown",
+    "not_before": null,
+    "kicked_at": null
   }
 }
 ```
+
+## `POST /api/sets/{id}/kick` and `POST /api/prs/{owner}/{repo}/{number}/kick`
+
+Asks for a review of the set, or of the set the PR is in, now: it goes first, and skips the quiet time and the set's daily
+limit. It does not skip the daily amount or the off switch; then the kick is kept, and `next.reason` says `budget` or `off`.
+
+```
+curl -X POST -H "Authorization: Bearer sample-kick-token" -d '{"by": "alice"}' http://127.0.0.1:8080/api/sets/web-21/kick
+```
+
+`by` is who asked: required, at most 200 characters, stored and logged. Every answer about a set has `id`, `revision`,
+`review` and `next`, as in the queue.
+
+| Answer | When |
+|---|---|
+| 202 | The kick is stored; or the set was already kicked or is being reviewed, and nothing was added. |
+| 200 | The finished review is current. Nothing starts. |
+| 400 | A malformed id, PR or body. |
+| 401, 403 | The token is missing or wrong; it is the read token. |
+| 404 without `status` | The service has no kick token. |
+| 404 with `status` | Not a posted set: post the PR in the review channel first. |
+| 429 | The set had its kicks for today (`RESULTS_KICKS_PER_DAY`, a UTC day). `Retry-After` says when the next is taken. |
+
+A kick lasts until a run starts on the set, so commits pushed in between are reviewed with it.
+
+## For the scheduler: `queue.json`
+
+The service knows what is to come from `queue.json` at the top of the results tree. The scheduler writes it under a
+temporary name and renames it, at least every 20 minutes; an older or missing file is `reason: unknown`.
+
+```json
+{
+  "updated_at": "2026-01-12T16:00:00Z",
+  "enabled": true,
+  "sets": {
+    "web-21": {"revision": "0123456789ab", "state": "pending", "reason": "quiet", "not_before": "2026-01-12T16:10:00Z",
+               "kicked_at": null, "kick_used": null}
+  }
+}
+```
+
+- `enabled: false` means off, whatever the sets say.
+- An entry counts only for the `revision` it names.
+- It learns of a kick from `next.kicked_at` in `GET /api/sets`. `kicked_at` is the kick an entry waits with or runs for.
+  `kick_used` is the newest kick a run took: the service then forgets that kick and older ones of the set.
 
 ## `?format=md`
 

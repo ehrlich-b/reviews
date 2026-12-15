@@ -10,6 +10,8 @@ DESIGN.md has the triage model; METRICS.md defines every `/metrics` series.
 - `internal/sets`: pure: open PRs and posts in, sets that are reviewed together out. `internal/results`: reads the
   runner's `sets/ID/REVISION/*.json` and builds the served document. Doubt goes to a person: a missing or damaged file
   may add `needs_human` marks and warnings, never remove them. Routes: `internal/server/sets.go`, `docs/api.md`.
+- What is to come and kicks: `internal/results/queue.go` reads the scheduler's `queue.json`, `internal/server/kick.go` takes
+  kicks, `internal/db/kicks.go` stores them. The service starts nothing itself.
 - `cmd/sample`, `internal/sample`: `make sample` serves `testdata/sample` locally.
 - `internal/giteaapi`: read-only Gitea REST client. `internal/sync`: reads the GitHub mirror on Gitea into SQLite,
   parses what the bridge writes (`mirror.go`, `identity.go`) and classifies PRs.

@@ -64,6 +64,8 @@ Everything site-specific comes from the environment. No site setting has a defau
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` | Optional Jira, for ticket titles. | `https://acme.example.com` |
 | `CHUNK_RESULTS_DIR` | Optional: the review runner's results tree, read for `GET /api/prs/{owner}/{repo}/{number}/chunks` (`OWNER/REPO/N/chunks/latest.json`). Unset: that route answers 404. The set and review routes read `sets/ID/REVISION/*.json` under it. | `/var/lib/review-runner/results` |
 | `RESULTS_API_TOKEN` | The bearer token of `GET /api/sets`, `GET /api/sets/{id}` and `GET /api/prs/{owner}/{repo}/{number}/review`. Unset: those routes answer 404. | |
+| `RESULTS_KICK_TOKEN` | The bearer token of `POST /api/sets/{id}/kick` and `POST /api/prs/{owner}/{repo}/{number}/kick`, which ask for a review. Not the one above: the same value turns them off. Unset: those routes answer 404. | |
+| `RESULTS_KICKS_PER_DAY` | Kicks one set may get in a UTC day. | `3` |
 | `RISK_TIERS_PATH` | Optional JSON file of risk tiers per open PR (`{"prs":[{"repo":"api","github":12,"tier":"high"}]}`); shows a badge and tightens nag thresholds. | `/var/lib/tiers/last-run.json` |
 
 ### Identity
