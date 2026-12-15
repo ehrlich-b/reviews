@@ -18,14 +18,18 @@ type Document struct {
 	SchemaVersion   int        `json:"schema_version"`
 	ID              string     `json:"id"`
 	SetID           string     `json:"set_id,omitempty"` // only on the per-PR route
+	StoredSetID     string     `json:"stored_set_id"`    // the id the review is stored under, when the set's id changed since
 	Revision        string     `json:"revision"`
 	Stale           bool       `json:"stale"`
 	CurrentRevision *string    `json:"current_revision"`
 	FinishedAt      *time.Time `json:"finished_at"`
 	// Warnings says in plain words which stored files were missing or damaged, so a short answer never reads as a
 	// clean one.
-	Warnings []string         `json:"warnings"`
-	PRs      []PR             `json:"prs"`
+	Warnings []string `json:"warnings"`
+	PRs      []PR     `json:"prs"`
+	// PRsLeft are PRs the review read that are in the set no longer (merged, closed, a draft again). What it says about
+	// them is left out; the overview was written with them in view.
+	PRsLeft  []located        `json:"prs_left"`
 	Overview Overview         `json:"overview"`
 	Findings []map[string]any `json:"findings"`
 	Chunks   []map[string]any `json:"chunks"`
@@ -74,13 +78,6 @@ type Run struct {
 	CostUSD     *float64 `json:"cost_usd"`
 }
 
-// Current is what the database knows about the set now.
-type Current struct {
-	Revision string            // "" when the set is no longer open
-	Targets  []sets.Member     // the set's targets
-	Heads    map[string]string // sets.Key -> head, for every open PR
-}
-
 type located struct {
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`
@@ -101,15 +98,20 @@ type finding struct {
 }
 
 func (f finding) path() string {
-	if f.File != "" {
-		return f.File
+	p := f.File
+	if p == "" {
+		p = f.Path
 	}
-	return f.Path
+	if p == "" {
+		return ""
+	}
+	return path.Clean(p) // "./a.go" is a.go
 }
 
 type chunkView struct {
 	chunk.Chunk
 	located
+	damaged  bool // some of it couldn't be read, so nothing about it can be trusted
 	needs    bool
 	why      string
 	scores   map[string]string
@@ -126,25 +128,26 @@ var axes = []string{"risk", "security", "performance", "design"}
 
 var levels = map[string]bool{"none": true, "low": true, "medium": true, "high": true}
 
-// Load builds the document of the review to serve for a set: the current revision's when it is finished, else the
-// newest finished one, marked stale. ErrNoReview when there is none.
+// Load builds the document of the review to serve for a set (choose), marked stale unless it read every target at the
+// head it has now. ErrNoReview when there is none.
 func (s *Store) Load(id string, cur Current) (*Document, error) {
 	if !sets.IDRe.MatchString(id) {
 		return nil, ErrNoReview
 	}
-	rev, st, err := s.pickDone(id, cur.Revision)
+	pick, ok, err := s.choose(id, cur)
 	if err != nil {
 		return nil, err
 	}
-	if rev == "" {
+	if !ok {
 		return nil, ErrNoReview
 	}
-	dir := path.Join("sets", id, rev)
-	doc := &Document{SchemaVersion: 1, ID: id, Revision: rev, FinishedAt: st.FinishedAt, Warnings: []string{},
-		PRs: []PR{}, Findings: []map[string]any{}, Chunks: []map[string]any{}}
+	rev, left := pick.rev, pick.left
+	dir := path.Join("sets", pick.id, rev)
+	doc := &Document{SchemaVersion: 1, ID: id, StoredSetID: pick.id, Revision: rev, FinishedAt: pick.st.FinishedAt, Warnings: []string{},
+		PRs: []PR{}, PRsLeft: []located{}, Findings: []map[string]any{}, Chunks: []map[string]any{}}
 	if cur.Revision != "" {
 		doc.CurrentRevision = &cur.Revision
-		doc.Stale = cur.Revision != rev
+		doc.Stale = !pick.current
 	}
 	warn := func(format string, args ...any) {
 		doc.Warnings = append(doc.Warnings, fmt.Sprintf(format, args...))
@@ -175,7 +178,7 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			located
 			BaseSHA string            `json:"base_sha"`
 			HeadSHA string            `json:"head_sha"`
-			Totals  chunk.Totals      `json:"totals"`
+			Totals  *chunk.Totals     `json:"totals"`
 			Chunks  []json.RawMessage `json:"chunks"`
 			Error   *string           `json:"error"`
 		} `json:"prs"`
@@ -209,17 +212,36 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 	}
 	for _, p := range stored.PRs {
 		repo := names.full(p.located)
+		if left[sets.Key(repo, p.Number)] {
+			doc.PRsLeft = append(doc.PRsLeft, located{repo, p.Number})
+			continue
+		}
+		_, twice := prAt[sets.Key(repo, p.Number)]
 		pr := &doc.PRs[addPR(repo, p.Number)]
+		// A problem found first stays: a second one can't make the PR whole again.
+		problem := func(msg string) {
+			if pr.ChunkError == nil {
+				pr.ChunkError = &msg
+			}
+			warn("%s#%d: %s: a person has its whole diff to read", repo, p.Number, msg)
+		}
+		if twice {
+			problem("its chunks are stored twice")
+		}
+		if p.Error != nil {
+			problem("it was not cut into chunks (" + *p.Error + ")")
+		} else if p.Totals == nil || p.Chunks == nil {
+			problem("its stored chunks are incomplete")
+		}
+		if p.Totals == nil {
+			p.Totals = &chunk.Totals{}
+		}
 		if p.HeadSHA != "" {
 			pr.HeadSHA = &p.HeadSHA
 		}
 		pr.baseSHA = p.BaseSHA
 		pr.Lines.Changed, pr.Lines.Review = p.Totals.Lines.Changed, p.Totals.Lines.Review
 		pr.Lines.Fold, pr.Lines.Exclude = p.Totals.Lines.Fold, p.Totals.Lines.Exclude
-		pr.ChunkError = p.Error
-		if p.Error != nil {
-			warn("%s#%d was not cut into chunks (%s): a person has its whole diff to read", repo, p.Number, *p.Error)
-		}
 		lines := 0
 		for i, raw := range p.Chunks {
 			var out map[string]any
@@ -229,6 +251,12 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			}
 			v := chunkView{located: located{repo, p.Number}}
 			if err := json.Unmarshal(raw, &v.Chunk); err != nil {
+				v.damaged = true
+			}
+			if v.Chunk.Path == "" || v.ID == "" {
+				v.damaged = true
+			}
+			if v.damaged {
 				warn("%s#%d: stored chunk %d is damaged: a person has it to read", repo, p.Number, i)
 				v.Class = chunk.ClassReview
 			}
@@ -238,13 +266,11 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			doc.view.chunks = append(doc.view.chunks, v)
 		}
 		if p.Error == nil && lines != p.Totals.Lines.Changed {
-			msg := fmt.Sprintf("the stored chunks hold %d of %d changed lines", lines, p.Totals.Lines.Changed)
-			pr.ChunkError = &msg
-			warn("%s#%d: %s: a person has its whole diff to read", repo, p.Number, msg)
+			problem(fmt.Sprintf("the stored chunks hold %d of %d changed lines", lines, p.Totals.Lines.Changed))
 		}
 	}
 	for _, p := range review.PRs {
-		if p.Repo == "" || p.Number <= 0 {
+		if p.Repo == "" || p.Number <= 0 || left[sets.Key(names.full(p.located), p.Number)] {
 			continue
 		}
 		i := addPR(names.full(p.located), p.Number)
@@ -269,6 +295,8 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			// Without the reviewed head, the set's own answer stands.
 			pr.Stale = (pr.HeadSHA == nil && doc.Stale) || (pr.HeadSHA != nil && *pr.HeadSHA != head)
 			doc.Stale = doc.Stale || pr.Stale // a set that is no longer open can still hold a PR that moved
+		} else if cur.Revision == "" {
+			warn("%s#%d is no longer open and its last commit isn't known: commits pushed after this review wouldn't show", pr.Repo, pr.Number)
 		}
 	}
 
@@ -283,13 +311,20 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			continue
 		}
 		out["repo"] = names.full(at)
+		if left[sets.Key(names.full(at), at.Number)] {
+			continue
+		}
 		doc.Overview.MergeOrder = append(doc.Overview.MergeOrder, out)
 	}
 
 	chunksOf := map[string][]int{} // PR key + path -> chunks
+	oldPaths := map[string]bool{}
 	for i, c := range doc.view.chunks {
 		k := fileKey(c.located, c.Chunk.Path)
 		chunksOf[k] = append(chunksOf[k], i)
+		if c.OldPath != nil && *c.OldPath != c.Chunk.Path { // a path rule can name a moved file by its old place
+			oldPaths[fileKey(c.located, *c.OldPath)] = true
+		}
 	}
 	// A finding that can't be placed may sit on any chunk of its file, or of its PR or the set when those are unknown
 	// too, so all of them go to a person. The keys are a file key, a PR key and "".
@@ -311,9 +346,13 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		}
 		damaged := json.Unmarshal(raw, &f) != nil
 		f.Repo = names.full(f.located)
+		if !damaged && left[sets.Key(f.Repo, f.Number)] {
+			continue
+		}
+		nameless := f.Repo == "" || f.Number <= 0 || f.path() == ""
 		f.chunk = place(f, doc.view.chunks, chunksOf[fileKey(f.located, f.path())])
-		if damaged || (f.chunk < 0 && f.Line <= 0) {
-			warn("stored finding %d names no usable line: every review chunk it may sit on is marked for a person", i+1)
+		if damaged || nameless || (f.chunk < 0 && f.Line <= 0) {
+			warn("stored finding %d doesn't say where it is: every review chunk it may sit on is marked for a person", i+1)
 			_, known := prAt[sets.Key(f.Repo, f.Number)]
 			switch {
 			case len(chunksOf[fileKey(f.located, f.path())]) > 0:
@@ -343,6 +382,12 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 				continue
 			}
 			h.Repo = names.full(h.located)
+			h.Path = path.Clean(h.Path)
+			if _, reviewed := prAt[sets.Key(h.Repo, h.Number)]; !left[sets.Key(h.Repo, h.Number)] &&
+				(!reviewed || len(chunksOf[fileKey(h.located, h.Path)]) == 0 && !oldPaths[fileKey(h.located, h.Path)] && doc.PRs[prAt[sets.Key(h.Repo, h.Number)]].ChunkError == nil) {
+				highKnown = false // it should be on some chunk, and there is no telling which
+				continue
+			}
 			high[fileKey(h.located, h.Path)] = true
 		}
 	}
@@ -356,6 +401,9 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		// A class this code doesn't know is read as review: doubt goes to a person.
 		review := c.Class != chunk.ClassFold && c.Class != chunk.ClassExclude
 		var why []string
+		if c.damaged {
+			why = append(why, "its stored chunk is damaged")
+		}
 		if len(c.findings) > 0 {
 			why = append(why, "has "+plural(len(c.findings), "finding")+" on it ("+strings.Join(c.findings, ", ")+")")
 		}
@@ -420,8 +468,13 @@ func (d *Document) ForPR(repo string, number int) (*Document, bool) {
 			out.PRs = append(out.PRs, p)
 		}
 	}
+	// A finding about no PR of the review belongs to every view: nothing else would show it.
+	known := map[string]bool{}
+	for _, p := range d.PRs {
+		known[sets.Key(p.Repo, p.Number)] = true
+	}
 	for i, f := range d.view.findings {
-		if sets.Key(f.Repo, f.Number) == key {
+		if k := sets.Key(f.Repo, f.Number); k == key || !known[k] {
 			out.Findings = append(out.Findings, d.Findings[i])
 			out.view.findings = append(out.view.findings, f)
 		}
@@ -562,7 +615,8 @@ func (s *Store) scores(dir string, names namer, warn func(string, ...any)) (map[
 }
 
 // run reads meta.json. Everything in it is for information, so whatever is missing is null. Seconds and costs may be
-// one number or one per pass, which are added up.
+// one number, or one per pass: their "total" when there is one, else their sum. A model called "default" is whatever the
+// runner's own default was, so the models it says were used stand in for it.
 func (s *Store) run(dir string, scorer *string) Run {
 	out := Run{ScorerModel: scorer}
 	var m map[string]json.RawMessage
@@ -581,6 +635,11 @@ func (s *Store) run(dir string, scorer *string) Run {
 		return nil
 	}
 	out.ReviewModel = text(m["review_model"], models["review"])
+	var used []string
+	if json.Unmarshal(m["review_models_used"], &used) == nil && len(used) > 0 && (out.ReviewModel == nil || *out.ReviewModel == "default") {
+		all := strings.Join(used, ", ")
+		out.ReviewModel = &all
+	}
 	if out.ScorerModel == nil {
 		out.ScorerModel = text(m["scorer_model"], models["scorer"], models["score"], models["scores"])
 	}
@@ -597,6 +656,9 @@ func total(raw json.RawMessage) *float64 {
 	var passes map[string]*float64
 	if json.Unmarshal(raw, &passes) != nil || len(passes) == 0 {
 		return nil
+	}
+	if t := passes["total"]; t != nil {
+		return t
 	}
 	sum := 0.0
 	for _, v := range passes {

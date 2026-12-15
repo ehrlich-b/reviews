@@ -15,6 +15,7 @@ import (
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/sample"
 	"github.com/ehrlich-b/reviews/internal/sets"
+	reviewsync "github.com/ehrlich-b/reviews/internal/sync"
 )
 
 const sampleDir = "../../testdata/sample"
@@ -150,18 +151,23 @@ func TestSetsRoutes(t *testing.T) {
 		t.Errorf("markdown: %d %s", rec.Code, rec.Body)
 	}
 
-	// web#17 merges: the set goes on with a new revision and its review is served as stale. When every PR is gone the
-	// review stays, and nothing is left for it to be stale against.
+	// web#17, which got a commit after the review, merges: what is left was all reviewed at its current head, so the
+	// review is current again, without web#17. Once every PR is gone the whole review is served, and web#17's last
+	// commit still isn't in it.
 	if err := store.PrunePRs("acme/web", []int{21, 22}); err != nil {
 		t.Fatal(err)
 	}
-	if d := getJSON(t, srv, "/api/sets/ABC-123", 200); d["stale"] != true || d["current_revision"] == doc["current_revision"] {
-		t.Errorf("after a merge: %v %v", d["stale"], d["current_revision"])
+	if d := getJSON(t, srv, "/api/sets/ABC-123", 200); d["stale"] != false || d["current_revision"] == doc["current_revision"] ||
+		len(d["prs"].([]any)) != 2 || len(d["prs_left"].([]any)) != 1 || d["prs_left"].([]any)[0].(map[string]any)["number"] != 17.0 {
+		t.Errorf("after a merge: %v %v %v", d["stale"], d["current_revision"], d["prs_left"])
+	}
+	if one := getJSON(t, srv, "/api/prs/acme/web/17/review", 200); one["set_id"] != "ABC-123" || one["stale"] != true || len(one["findings"].([]any)) != 1 {
+		t.Errorf("the merged PR's own review: %v", one)
 	}
 	for _, repo := range []string{"acme/api", "acme/docs", "acme/cli"} {
 		store.PrunePRs(repo, nil)
 	}
-	if d := getJSON(t, srv, "/api/sets/ABC-123", 200); d["stale"] != false || d["current_revision"] != nil {
+	if d := getJSON(t, srv, "/api/sets/ABC-123", 200); d["stale"] != true || d["current_revision"] != nil || len(d["prs"].([]any)) != 3 {
 		t.Errorf("after the last merge: %v %v", d["stale"], d["current_revision"])
 	}
 }
@@ -241,6 +247,89 @@ func TestSetsReadThePostedFile(t *testing.T) {
 	srv.posted.path = list + ".gone"
 	srv.posted.at = nil
 	getJSON(t, srv, "/api/sets", 500)
+}
+
+// addPR stores one open PR, posted or not.
+func addPR(t *testing.T, store *db.Store, repo string, n int, title, head, base, sha string, posted bool) {
+	t.Helper()
+	at := "2026-01-12T17:00:00Z"
+	row := &db.PullRequest{Repo: repo, Number: n, Title: title, Author: "bob", URL: "u", TriageBucket: "needs_review",
+		CreatedAt: at, UpdatedAt: at, SyncedAt: at}
+	if sha != "" {
+		row.HeadSHA = &sha
+	}
+	if k := reviewsync.TicketKey(title); k != "" {
+		row.TicketKey = &k
+	}
+	if err := store.UpsertPR(row); err != nil {
+		t.Fatal(err)
+	}
+	ref := db.PRRefs{Repo: repo, Number: n, Head: head, Base: base, UpdatedAt: at}
+	if base != "main" {
+		ref.StackBase = base
+	}
+	if err := store.UpsertPRRefs([]db.PRRefs{ref}); err != nil {
+		t.Fatal(err)
+	}
+	if posted {
+		if err := store.RecordReviewsPosted([]db.ReviewsPosted{{Repo: repo, Number: n, Channel: "C1000001", FirstPostedAt: "2026-01-12T17:00:00.000000Z", TS: "1"}}, "", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// setOf is the queue's entry that has repo#number as a target.
+func setOf(t *testing.T, srv *Server, repo string, n int) map[string]any {
+	t.Helper()
+	for _, s := range getJSON(t, srv, "/api/sets", 200)["sets"].([]any) {
+		s := s.(map[string]any)
+		for _, m := range s["targets"].([]any) {
+			if m := m.(map[string]any); m["repo"] == repo && m["number"] == float64(n) {
+				return s
+			}
+		}
+	}
+	t.Fatalf("no set for %s#%d", repo, n)
+	return nil
+}
+
+const otherHead = "cccccccccccccccccccccccccccccccccccccccc"
+
+// api#52 is reviewed and current. Nothing about it changes, only another PR appears.
+func TestANewIDKeepsTheReview(t *testing.T) {
+	for name, add := range map[string]func(*db.Store){
+		"an unposted PR with a ticket is stacked on it": func(s *db.Store) {
+			addPR(t, s, "acme/api", 60, "XYZ-9: follow up", "bob/next", "carol/429", otherHead, false)
+		},
+		"an unrelated set has ticket API-52": func(s *db.Store) {
+			addPR(t, s, "acme/web", 61, "API-52: other work", "bob/other", "main", otherHead, true)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+			before := setOf(t, srv, "acme/api", 52)
+			add(store)
+			after := setOf(t, srv, "acme/api", 52)
+			st := after["review"].(map[string]any)["status"]
+			code := getAuth(t, srv, "/api/prs/acme/api/52/review", "Bearer tok").Code
+			if before["revision"] != after["revision"] {
+				t.Fatal("revision moved")
+			}
+			if st != "done" || code != 200 {
+				t.Errorf("same revision %v: id %v -> %v, status done -> %v, settled_at %v -> %v, PR review route 200 -> %d", after["revision"], before["id"], after["id"], st, before["settled_at"], after["settled_at"], code)
+			}
+		})
+	}
+}
+
+func TestQueueOfAnUnreadableTree(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "sets"), 0)
+	srv, _ := setsServer(t, dir, "tok")
+	rec := getAuth(t, srv, "/api/sets", "Bearer tok")
+	if rec.Code != 500 {
+		t.Errorf("sets/ can't be read: %d with %d sets failed", rec.Code, strings.Count(rec.Body.String(), `"status":"failed"`))
+	}
 }
 
 // bigTree is 600 posted PRs in 200 sets, every set reviewed, one of them with 6,000 chunks.

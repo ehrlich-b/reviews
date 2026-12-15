@@ -51,7 +51,7 @@ type queueSet struct {
 // handleSets serves the queue: every open posted set, the newest post first.
 func (s *Server) handleSets(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
-	open, _, err := s.currentSets(now)
+	open, heads, err := s.currentSets(now)
 	if err != nil {
 		s.resultsError(w, "sets", err)
 		return
@@ -68,7 +68,7 @@ func (s *Server) handleSets(w http.ResponseWriter, r *http.Request) {
 		Sets          []queueSet `json:"sets"`
 	}{1, now.UTC().Truncate(time.Second), make([]queueSet, 0, len(open))}
 	for _, set := range open {
-		st, err := store.Status(set.ID, set.Revision)
+		st, err := store.Status(set.ID, results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads})
 		if err != nil {
 			// Not "none": a scheduler would run the review again.
 			s.resultsError(w, "sets", err)
@@ -100,7 +100,8 @@ func (s *Server) handleSetReview(w http.ResponseWriter, r *http.Request) {
 	s.serveReview(w, r, sets.Set{ID: id}, heads, nil)
 }
 
-// handlePRReview serves the review of the open set a PR is in, cut down to that PR.
+// handlePRReview serves the review of the open set a PR is in, cut down to that PR. A PR in no open set (merged, closed or
+// a draft again) gets the newest review that covered it.
 func (s *Server) handlePRReview(w http.ResponseWriter, r *http.Request) {
 	owner, repo, num := r.PathValue("owner"), r.PathValue("repo"), r.PathValue("number")
 	if !chunkNameRe.MatchString(owner) || !chunkNameRe.MatchString(repo) || !chunkNumberRe.MatchString(num) {
@@ -124,7 +125,22 @@ func (s *Server) handlePRReview(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	noReview(w, "this PR is in no open set", results.None)
+	store, err := results.Open(s.chunkResults)
+	if err != nil {
+		s.resultsError(w, pr.Key(), err)
+		return
+	}
+	defer store.Close()
+	id, err := store.Find(pr.Key())
+	if err != nil {
+		s.resultsError(w, pr.Key(), err)
+		return
+	}
+	if id == "" {
+		noReview(w, "this PR is in no open set, and no stored review covers it", results.None)
+		return
+	}
+	s.serveReview(w, r, sets.Set{ID: id}, heads, &pr)
 }
 
 // serveReview writes set's stored review, for one PR when pr is set. A set with no Revision is not open.
@@ -140,7 +156,8 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Se
 		return
 	}
 	defer store.Close()
-	doc, err := store.Load(set.ID, results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads})
+	cur := results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads}
+	doc, err := store.Load(set.ID, cur)
 	why := "no stored review for this set"
 	if err == nil && pr != nil {
 		var ok bool
@@ -149,7 +166,7 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Se
 		}
 	}
 	if errors.Is(err, results.ErrNoReview) {
-		st, err := store.Status(set.ID, set.Revision)
+		st, err := store.Status(set.ID, cur)
 		if err != nil {
 			s.resultsError(w, "set "+set.ID, err)
 			return
@@ -171,7 +188,7 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Se
 	writeResults(w, doc)
 }
 
-// currentSets is the sets of the open PRs as last synced, and every open PR's head.
+// currentSets is the sets of the open PRs as last synced, and the last head seen of every PR, open or not.
 func (s *Server) currentSets(now time.Time) ([]sets.Set, map[string]string, error) {
 	prs, err := s.store.ListPRs()
 	if err != nil {
@@ -196,6 +213,9 @@ func (s *Server) currentSets(now time.Time) ([]sets.Set, map[string]string, erro
 	}
 	in := sets.Input{Posted: posted, Now: now}
 	heads := map[string]string{}
+	for _, r := range refs {
+		heads[sets.Key(r.Repo, r.Number)] = r.HeadSHA
+	}
 	var tickets []string
 	for _, p := range prs {
 		k := sets.Key(p.Repo, p.Number)

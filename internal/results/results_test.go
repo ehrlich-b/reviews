@@ -256,13 +256,13 @@ func TestPRsComeFromEverySource(t *testing.T) {
 func TestBadStatusFiles(t *testing.T) {
 	tr := full(t)
 	tr.write(rev1+"/status.json", `{"status":"done","started_at":7,"finished_at":""}`)
-	if st, err := tr.open().Status("ABC-1", rev1); err != nil || st.Status != Done || st.FinishedAt != nil {
+	if st, err := tr.open().Status("ABC-1", Current{Revision: rev1}); err != nil || st.Status != Done || st.FinishedAt != nil {
 		t.Errorf("a bad time: %+v %v", st, err)
 	}
 	p := filepath.Join(tr.dir, "sets", "ABC-1", rev1, "status.json")
 	os.Remove(p)
 	os.Mkdir(p, 0o755)
-	if st, err := tr.open().Status("ABC-1", rev1); err != nil || st.Status != Failed {
+	if st, err := tr.open().Status("ABC-1", Current{Revision: rev1}); err != nil || st.Status != Failed {
 		t.Errorf("an unreadable status: %+v %v", st, err)
 	}
 }
@@ -312,7 +312,7 @@ func TestWhichRevision(t *testing.T) {
 	s := tr.open()
 	check := func(what, cur, status, rev string, stale bool) {
 		t.Helper()
-		st, err := s.Status("ABC-1", cur)
+		st, err := s.Status("ABC-1", Current{Revision: cur})
 		got := ""
 		if st.Revision != nil {
 			got = *st.Revision
@@ -350,7 +350,7 @@ func TestWhichRevision(t *testing.T) {
 	if d, err := s.Load("ABC-1", Current{Revision: rev3}); err != nil || d.Revision != rev1 {
 		t.Errorf("an absolute link to a revision beside it: %v", err)
 	}
-	if st, err := s.Status("XYZ-9", rev1); err != nil || st.Status != None {
+	if st, err := s.Status("XYZ-9", Current{Revision: rev1}); err != nil || st.Status != None {
 		t.Errorf("an unknown set: %v %v", st, err)
 	}
 }

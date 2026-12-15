@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -32,8 +33,11 @@ const (
 )
 
 // Store is the results tree. Every read goes through os.Root, which refuses a symlink that leaves the tree.
+// A Store is for one request: what it has read of other sets it keeps.
 type Store struct {
-	root *os.Root
+	root  *os.Root
+	all   []choice                     // every finished review, once others has run
+	heads map[string]map[string]string // what reviewedHeads found, by "id/revision"
 }
 
 // Open opens the results tree. A tree that isn't there is an error, not an empty one: answering "nothing is reviewed"
@@ -48,13 +52,15 @@ func Open(dir string) (*Store, error) {
 
 func (s *Store) Close() error { return s.root.Close() }
 
-// Status is a set's review as the queue shows it. Revision is the revision the rest describes.
+// Status is a set's review as the queue shows it. Revision is the revision the rest describes, and StoredSetID the set
+// id it is stored under, which is another one when the set's id changed since.
 type Status struct {
-	Status     string     `json:"status"`
-	Revision   *string    `json:"revision"`
-	Stale      bool       `json:"stale"`
-	Verdict    *string    `json:"verdict"`
-	FinishedAt *time.Time `json:"finished_at"`
+	Status      string     `json:"status"`
+	Revision    *string    `json:"revision"`
+	StoredSetID *string    `json:"stored_set_id"`
+	Stale       bool       `json:"stale"`
+	Verdict     *string    `json:"verdict"`
+	FinishedAt  *time.Time `json:"finished_at"`
 }
 
 type statusFile struct {
@@ -62,55 +68,44 @@ type statusFile struct {
 	StartedAt, FinishedAt *time.Time
 }
 
-// Status is the review of the set's current revision when there is one, in any state, so a scheduler sees that this
-// exact combination was already tried. Otherwise it is the newest finished review, or failing that the newest attempt,
-// with Stale set. current is "" for a set that is no longer open.
-func (s *Store) Status(id, current string) (Status, error) {
+// Status is the finished review that is current for the set (choose) when there is one. Otherwise it is the attempt at
+// the set's current revision, in any state, so a scheduler sees that this exact combination was already tried; failing
+// that the newest finished review, or the newest attempt, with Stale set.
+func (s *Store) Status(id string, cur Current) (Status, error) {
 	none := Status{Status: None}
 	if !sets.IDRe.MatchString(id) {
 		return none, nil
 	}
-	rev, st, err := s.pick(id, current)
-	if err != nil || rev == "" {
+	c, ok, err := s.choose(id, cur)
+	if err != nil {
 		return none, err
 	}
-	out := Status{Status: st.Status, Revision: &rev, Stale: current != "" && rev != current, FinishedAt: st.FinishedAt}
-	if st.Status == Done {
+	if !c.current && sets.RevisionRe.MatchString(cur.Revision) {
+		st, tried, err := s.status(id, cur.Revision)
+		if err != nil {
+			return none, err
+		}
+		if tried {
+			c, ok = choice{id: id, rev: cur.Revision, st: st, current: true}, true
+		}
+	}
+	if !ok {
+		if c, ok, err = s.newest(id); err != nil || !ok {
+			return none, err
+		}
+	}
+	out := Status{Status: c.st.Status, Revision: &c.rev, StoredSetID: &c.id, Stale: cur.Revision != "" && !c.current,
+		FinishedAt: c.st.FinishedAt}
+	if c.st.Status == Done {
 		var review struct {
 			Verdict *string `json:"verdict"`
 		}
 		// An unreadable review keeps its status; the result route says what is wrong with it.
-		if s.readJSON(path.Join("sets", id, rev, "review.json"), &review) == nil {
+		if s.readJSON(path.Join("sets", c.id, c.rev, "review.json"), &review) == nil {
 			out.Verdict = review.Verdict
 		}
 	}
 	return out, nil
-}
-
-func (s *Store) pick(id, current string) (string, statusFile, error) {
-	if sets.RevisionRe.MatchString(current) {
-		st, ok, err := s.status(id, current)
-		if err != nil || ok {
-			return current, st, err
-		}
-	}
-	if rev, st, err := s.pickDone(id, ""); err != nil || rev != "" {
-		return rev, st, err
-	}
-	return s.newest(id, func(statusFile) bool { return true })
-}
-
-// pickDone is the finished review to serve: the current revision's, else the one "latest" names, else the newest.
-func (s *Store) pickDone(id, current string) (string, statusFile, error) {
-	for _, rev := range []string{current, s.latest(id)} {
-		if !sets.RevisionRe.MatchString(rev) {
-			continue
-		}
-		if st, ok, err := s.status(id, rev); err != nil || (ok && st.Status == Done) {
-			return rev, st, err
-		}
-	}
-	return s.newest(id, func(st statusFile) bool { return st.Status == Done })
 }
 
 // latest reads the "latest" link as a name and never follows it: only a revision directory beside it counts.
@@ -134,37 +129,47 @@ func (s *Store) latest(id string) string {
 	return filepath.Base(target)
 }
 
-// newest is the set's most recently started attempt that keep accepts, "" when there is none.
-func (s *Store) newest(id string, keep func(statusFile) bool) (string, statusFile, error) {
-	dir, err := s.root.Open(path.Join("sets", id))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", statusFile{}, nil
-	}
+// newest is the set's most recently started attempt, in any state.
+func (s *Store) newest(id string) (choice, bool, error) {
+	names, err := s.revisions(id)
 	if err != nil {
-		return "", statusFile{}, fmt.Errorf("set %s: %w", id, err)
+		return choice{}, false, err
 	}
-	defer dir.Close()
-	names, err := dir.Readdirnames(-1)
-	if err != nil {
-		return "", statusFile{}, fmt.Errorf("set %s: %w", id, err)
-	}
-	best, bestSt := "", statusFile{}
+	var all []choice
 	for _, name := range names {
-		if !sets.RevisionRe.MatchString(name) {
-			continue
-		}
 		st, ok, err := s.status(id, name)
 		if err != nil {
-			return "", statusFile{}, err
+			return choice{}, false, err
 		}
-		if !ok || !keep(st) {
-			continue
-		}
-		if best == "" || started(st).After(started(bestSt)) || (started(st).Equal(started(bestSt)) && name > best) {
-			best, bestSt = name, st
+		if ok {
+			all = append(all, choice{id: id, rev: name, st: st})
 		}
 	}
-	return best, bestSt, nil
+	if len(all) == 0 {
+		return choice{}, false, nil
+	}
+	return slices.MinFunc(all, newerFirst), true, nil
+}
+
+// revisions is the names in a set's directory that can be revisions.
+func (s *Store) revisions(id string) ([]string, error) {
+	names, err := s.list(path.Join("sets", id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("set %s: %w", id, err)
+	}
+	return slices.DeleteFunc(names, func(n string) bool { return !sets.RevisionRe.MatchString(n) }), nil
+}
+
+func (s *Store) list(dir string) ([]string, error) {
+	d, err := s.root.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+	return d.Readdirnames(-1)
 }
 
 func started(st statusFile) time.Time {
@@ -176,11 +181,15 @@ func started(st statusFile) time.Time {
 
 // status reads one revision's status.json; ok is false when there is none. One that can't be read or parsed is a failed
 // attempt: something ran, and nothing it left can be trusted. It is no error, so one bad file doesn't take the queue
-// down, and not "none", so the review isn't run again and again. A bad time is only left out.
+// down, and not "none", so the review isn't run again and again. A bad time is only left out. A system that won't let
+// the file be read says nothing about the run, so that is an error.
 func (s *Store) status(id, rev string) (statusFile, bool, error) {
 	raw, err := s.read(path.Join("sets", id, rev, "status.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return statusFile{}, false, nil
+	}
+	if unreadable(err) {
+		return statusFile{}, false, fmt.Errorf("set %s revision %s: %w", id, rev, err)
 	}
 	if err != nil {
 		log.Printf("set %s revision %s: %v", id, rev, err)
@@ -197,6 +206,19 @@ func (s *Store) status(id, rev string) (statusFile, bool, error) {
 		return statusFile{Status: Failed}, true, nil
 	}
 	return st, true, nil
+}
+
+// unreadable is whether err is the system's (permissions, a disk error, too many open files), not about what is stored.
+func unreadable(err error) bool {
+	var no syscall.Errno
+	if !errors.As(err, &no) {
+		return false
+	}
+	switch no {
+	case syscall.ENOENT, syscall.ENOTDIR, syscall.EISDIR, syscall.ELOOP, syscall.ENXIO:
+		return false
+	}
+	return true
 }
 
 func when(raw json.RawMessage) *time.Time {
