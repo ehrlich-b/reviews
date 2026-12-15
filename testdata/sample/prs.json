@@ -1,0 +1,108 @@
+{
+  "tickets": {
+    "ABC-123": "Let customers rotate their API keys"
+  },
+  "default_branch": "main",
+  "prs": [
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "title": "ABC-123: Add a key rotation endpoint",
+      "author": "alice",
+      "head_ref": "alice/rotate-keys",
+      "base_ref": "main",
+      "head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T15:02:11Z"
+    },
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "title": "ABC-123: Add a rotate button to the key page",
+      "author": "bob",
+      "head_ref": "bob/rotate-button",
+      "base_ref": "main",
+      "head_sha": "af98aeca21a1f0ffb82992a3af2109d97f31a2e9",
+      "pushed_at": "2026-01-12T16:31:00Z",
+      "posted_at": "2026-01-12T15:02:11Z"
+    },
+    {
+      "repo": "acme/docs",
+      "number": 9,
+      "title": "ABC-123: Document key rotation",
+      "author": "alice",
+      "head_ref": "alice/rotate-docs",
+      "base_ref": "main",
+      "head_sha": "49f995542e0c1747be635857a1c957e6718fb9d3",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T15:05:40Z"
+    },
+    {
+      "repo": "acme/cli",
+      "number": 5,
+      "title": "ABC-123: Add a rotate command",
+      "author": "carol",
+      "head_ref": "carol/rotate",
+      "base_ref": "main",
+      "head_sha": "9e6533dd96d1acabffcad515d0265521dd78973e",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": null
+    },
+    {
+      "repo": "acme/api",
+      "number": 52,
+      "title": "Return 429 when a client is rate limited",
+      "author": "carol",
+      "head_ref": "carol/429",
+      "base_ref": "main",
+      "head_sha": "8f8b1e4cf64f8d51663162743ba288cee5c8ffdf",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T16:00:00Z"
+    },
+    {
+      "repo": "acme/api",
+      "number": 44,
+      "title": "ABC-130: Move search to the new index",
+      "author": "bob",
+      "head_ref": "bob/index",
+      "base_ref": "main",
+      "head_sha": "59cba73351f60e0943401f28da2e1d59759d3452",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T16:20:00Z"
+    },
+    {
+      "repo": "acme/api",
+      "number": 45,
+      "title": "ABC-131: Rank search results by use",
+      "author": "bob",
+      "head_ref": "bob/rank",
+      "base_ref": "bob/index",
+      "head_sha": "55071262d3c41eabce7ddc66b3e3b7baf4525667",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T16:20:00Z"
+    },
+    {
+      "repo": "acme/web",
+      "number": 21,
+      "title": "Fix the page title on narrow screens",
+      "author": "dave",
+      "head_ref": "dave/title",
+      "base_ref": "main",
+      "head_sha": "658e2fb95a09af5062aefe1cc179acc6a2a7504d",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": "2026-01-12T16:45:00Z"
+    },
+    {
+      "repo": "acme/web",
+      "number": 22,
+      "title": "Try a new color scheme",
+      "author": "dave",
+      "head_ref": "dave/colors",
+      "base_ref": "main",
+      "head_sha": "5e58bcd5a333329b70340f5c93482d6f023cd8fd",
+      "pushed_at": "2026-01-12T14:40:00Z",
+      "posted_at": null,
+      "draft": true
+    }
+  ]
+}

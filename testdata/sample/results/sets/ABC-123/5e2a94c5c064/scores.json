@@ -1,0 +1,83 @@
+{
+  "axes": [
+    "risk",
+    "security",
+    "performance",
+    "design"
+  ],
+  "scorer_model": "example-small-model",
+  "scores": [
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "chunk_id": "e9d6c6bb0c092655d18ec8fa55466e539550d0e8",
+      "ordinal": 0,
+      "risk": "high",
+      "security": "high",
+      "performance": "low",
+      "design": "low",
+      "needs_human": true,
+      "why": "It creates a credential and decides who may do so."
+    },
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "chunk_id": "d4fb142636ddbcbe6542831bd45b4cacc9dcce51",
+      "ordinal": 0,
+      "risk": "none",
+      "security": "none",
+      "performance": "none",
+      "design": "none",
+      "needs_human": false,
+      "why": "Package clause, imports and one constant."
+    },
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "chunk_id": "ddefffa7a5d0ac126eb575823cdaa4c3dd9f283f",
+      "ordinal": 0,
+      "risk": "low",
+      "security": "low",
+      "performance": "none",
+      "design": "none",
+      "needs_human": false,
+      "why": "One route, registered behind the same login check as its neighbors."
+    },
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "chunk_id": "cfb7a476be941c94270f67c607b803ffe4b022b6",
+      "ordinal": 0,
+      "risk": "medium",
+      "security": "none",
+      "performance": "low",
+      "design": "low",
+      "needs_human": false,
+      "why": "Adds one nullable column."
+    },
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "chunk_id": "c08b8f2f8ab4603c83ca92fbb40602b5c7a2fed0",
+      "ordinal": 0,
+      "risk": "low",
+      "security": "low",
+      "performance": "none",
+      "design": "medium",
+      "needs_human": false,
+      "why": "A button and a dialog around one API call."
+    },
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "chunk_id": "861530ad581643d944a0ab528be2491121b3745a",
+      "ordinal": 0,
+      "risk": "low",
+      "security": "none",
+      "performance": "none",
+      "design": "none",
+      "needs_human": false,
+      "why": "Places the button on the page."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "prs": [
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6"
+    },
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "head_sha": "94c40d2d53504feea2b7a950b2fd6e77423a3a56"
+    },
+    {
+      "repo": "acme/docs",
+      "number": 9,
+      "head_sha": "49f995542e0c1747be635857a1c957e6718fb9d3"
+    }
+  ],
+  "review_model": "example-large-model",
+  "scorer_model": "example-small-model",
+  "seconds": {
+    "fetch": 4,
+    "chunk": 2,
+    "review": 541,
+    "score": 44
+  },
+  "cost_usd": {
+    "review": 6.12,
+    "score": 0.21
+  }
+}

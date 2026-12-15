@@ -132,6 +132,7 @@ func serveCmd() {
 		PostedSince:      postedSince,
 		ReviewsChannel:   strings.TrimSpace(os.Getenv("NAG_REVIEWS_CHANNEL")),
 		ChunkResultsDir:  strings.TrimSpace(os.Getenv("CHUNK_RESULTS_DIR")),
+		ResultsAPIToken:  os.Getenv("RESULTS_API_TOKEN"),
 	}
 	// Team channels: each read like #reviews, from its own start date; a PR posted there and not in
 	// #reviews is that team's rotation PR. A malformed list reads no team channel.

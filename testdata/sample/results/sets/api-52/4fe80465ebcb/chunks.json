@@ -1,0 +1,60 @@
+{
+  "prs": [
+    {
+      "chunker_version": "2",
+      "repo": "acme/api",
+      "number": 52,
+      "base_sha": "fbfe0650d89f9cb0c88a972b70ff36c1a597d5a9",
+      "head_sha": "8f8b1e4cf64f8d51663162743ba288cee5c8ffdf",
+      "diff_source": "git merge-base",
+      "computed_at": "2026-01-12T15:20:04Z",
+      "totals": {
+        "lines": {
+          "changed": 6,
+          "review": 6,
+          "fold": 0,
+          "exclude": 0
+        },
+        "chunks": {
+          "review": 1,
+          "fold": 0,
+          "exclude": 0
+        }
+      },
+      "chunks": [
+        {
+          "id": "a324e6a2970a6e384f2b88d5b857e58f0fe101f5",
+          "ordinal": 0,
+          "content_hash": "c181e43f9e5b8446233f61170f17d56a47298b22",
+          "path": "server/limit.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "func",
+          "symbol": "limited",
+          "new": [
+            12,
+            30
+          ],
+          "old": [
+            12,
+            28
+          ],
+          "hunks": [
+            {
+              "old_start": 19,
+              "old_lines": 6,
+              "new_start": 19,
+              "new_lines": 8
+            }
+          ],
+          "added": 4,
+          "deleted": 2,
+          "class": "review",
+          "reason": "code"
+        }
+      ],
+      "error": null
+    }
+  ],
+  "high_paths": []
+}

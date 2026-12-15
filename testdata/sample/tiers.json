@@ -1,0 +1,29 @@
+{
+  "prs": [
+    {
+      "repo": "api",
+      "github": 41,
+      "tier": "high"
+    },
+    {
+      "repo": "web",
+      "github": 17,
+      "tier": "standard"
+    },
+    {
+      "repo": "docs",
+      "github": 9,
+      "tier": "low"
+    },
+    {
+      "repo": "api",
+      "github": 52,
+      "tier": "standard"
+    },
+    {
+      "repo": "api",
+      "github": 44,
+      "tier": "standard"
+    }
+  ]
+}

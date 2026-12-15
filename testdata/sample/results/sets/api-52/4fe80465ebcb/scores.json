@@ -1,0 +1,23 @@
+{
+  "axes": [
+    "risk",
+    "security",
+    "performance",
+    "design"
+  ],
+  "scorer_model": "example-small-model",
+  "scores": [
+    {
+      "repo": "acme/api",
+      "number": 52,
+      "chunk_id": "a324e6a2970a6e384f2b88d5b857e58f0fe101f5",
+      "ordinal": 0,
+      "risk": "low",
+      "security": "none",
+      "performance": "none",
+      "design": "none",
+      "needs_human": false,
+      "why": "Swaps a status code and adds a header."
+    }
+  ]
+}

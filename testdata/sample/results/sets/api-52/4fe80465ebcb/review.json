@@ -1,0 +1,23 @@
+{
+  "summary": "Rate-limited clients now get a 429 with a Retry-After header instead of a 503.",
+  "verdict": "approve",
+  "design_assessment": "",
+  "perspectives": [],
+  "open_questions": [],
+  "coverage_omissions": [],
+  "prs": [
+    {
+      "repo": "api",
+      "number": 52,
+      "summary": "Returns 429 with Retry-After."
+    }
+  ],
+  "findings": [],
+  "merge_order": [
+    {
+      "repo": "api",
+      "number": 52,
+      "why": "The only PR."
+    }
+  ]
+}

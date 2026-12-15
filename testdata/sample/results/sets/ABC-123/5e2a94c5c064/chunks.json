@@ -1,0 +1,365 @@
+{
+  "prs": [
+    {
+      "chunker_version": "2",
+      "repo": "acme/api",
+      "number": 41,
+      "base_sha": "fbfe0650d89f9cb0c88a972b70ff36c1a597d5a9",
+      "head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6",
+      "diff_source": "git merge-base",
+      "computed_at": "2026-01-12T15:20:04Z",
+      "totals": {
+        "lines": {
+          "changed": 139,
+          "review": 78,
+          "fold": 59,
+          "exclude": 2
+        },
+        "chunks": {
+          "review": 5,
+          "fold": 1,
+          "exclude": 1
+        }
+      },
+      "chunks": [
+        {
+          "id": "e9d6c6bb0c092655d18ec8fa55466e539550d0e8",
+          "ordinal": 0,
+          "content_hash": "71b46f73abd87e55fb1360cb61c87e15a3dc36a7",
+          "path": "keys/rotate.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "method",
+          "symbol": "(*Server).handleRotate",
+          "new": [
+            18,
+            61
+          ],
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 74
+            }
+          ],
+          "added": 44,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "bb947b5ca9ac7317db7b1ae5c42ff806b6b05d05",
+          "ordinal": 0,
+          "content_hash": "d93eb0cbd1d27d324fc6b53ec5804a9dcc0abe23",
+          "path": "keys/rotate.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "func",
+          "symbol": "newSecret",
+          "new": [
+            64,
+            74
+          ],
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 74
+            }
+          ],
+          "added": 11,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "d4fb142636ddbcbe6542831bd45b4cacc9dcce51",
+          "ordinal": 0,
+          "content_hash": "ec5dd07743c573d56f976ebff4b065f67490c9d1",
+          "path": "keys/rotate.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "file",
+          "symbol": null,
+          "new": null,
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 74
+            }
+          ],
+          "added": 16,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "ddefffa7a5d0ac126eb575823cdaa4c3dd9f283f",
+          "ordinal": 0,
+          "content_hash": "64ebd65b490929b79929caee846a5ffbcd26d8d3",
+          "path": "server/routes.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "func",
+          "symbol": "routes",
+          "new": [
+            20,
+            58
+          ],
+          "old": [
+            20,
+            57
+          ],
+          "hunks": [
+            {
+              "old_start": 41,
+              "old_lines": 6,
+              "new_start": 41,
+              "new_lines": 7
+            }
+          ],
+          "added": 1,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "cfb7a476be941c94270f67c607b803ffe4b022b6",
+          "ordinal": 0,
+          "content_hash": "ec5a8275c1d0d3cb69605d859b21f4b46d8ed57e",
+          "path": "db/migrations/014_key_expiry.sql",
+          "old_path": null,
+          "lang": "sql",
+          "kind": "hunks",
+          "symbol": null,
+          "new": [
+            1,
+            6
+          ],
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 6
+            }
+          ],
+          "added": 6,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "a88bcf4586f31c9224d92af5c12c7bde59ac1f2c",
+          "ordinal": 0,
+          "content_hash": "68bc3f2dca25df36995a79a4be849c52a3f6ac86",
+          "path": "keys/rotate_test.go",
+          "old_path": null,
+          "lang": "go",
+          "kind": "func",
+          "symbol": "TestRotate",
+          "new": [
+            12,
+            70
+          ],
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 70
+            }
+          ],
+          "added": 59,
+          "deleted": 0,
+          "class": "fold",
+          "reason": "new test code"
+        },
+        {
+          "id": "672290a9906ded5f90b339b335d86d26439ba979",
+          "ordinal": 0,
+          "content_hash": "a092d763226ed2d70d2287687b2a4c11273f9d10",
+          "path": "go.sum",
+          "old_path": null,
+          "lang": null,
+          "kind": "hunks",
+          "symbol": null,
+          "new": [
+            31,
+            38
+          ],
+          "old": [
+            31,
+            36
+          ],
+          "hunks": [
+            {
+              "old_start": 31,
+              "old_lines": 6,
+              "new_start": 31,
+              "new_lines": 8
+            }
+          ],
+          "added": 2,
+          "deleted": 0,
+          "class": "exclude",
+          "reason": "lockfile"
+        }
+      ],
+      "error": null
+    },
+    {
+      "chunker_version": "2",
+      "repo": "acme/web",
+      "number": 17,
+      "base_sha": "e0cfe2a3c8c514920169e07862ba2e3d30b20bf5",
+      "head_sha": "94c40d2d53504feea2b7a950b2fd6e77423a3a56",
+      "diff_source": "git merge-base",
+      "computed_at": "2026-01-12T15:20:04Z",
+      "totals": {
+        "lines": {
+          "changed": 54,
+          "review": 54,
+          "fold": 0,
+          "exclude": 0
+        },
+        "chunks": {
+          "review": 2,
+          "fold": 0,
+          "exclude": 0
+        }
+      },
+      "chunks": [
+        {
+          "id": "c08b8f2f8ab4603c83ca92fbb40602b5c7a2fed0",
+          "ordinal": 0,
+          "content_hash": "d79854bbd32b587e05d934823f33d64cb491fdf4",
+          "path": "src/keys/RotateButton.tsx",
+          "old_path": null,
+          "lang": "typescript",
+          "kind": "hunks",
+          "symbol": null,
+          "new": [
+            1,
+            48
+          ],
+          "old": null,
+          "hunks": [
+            {
+              "old_start": 0,
+              "old_lines": 0,
+              "new_start": 1,
+              "new_lines": 48
+            }
+          ],
+          "added": 48,
+          "deleted": 0,
+          "class": "review",
+          "reason": "code"
+        },
+        {
+          "id": "861530ad581643d944a0ab528be2491121b3745a",
+          "ordinal": 0,
+          "content_hash": "2c021db69326109cfdb4d725de22798f096d4eba",
+          "path": "src/keys/KeyPage.tsx",
+          "old_path": null,
+          "lang": "typescript",
+          "kind": "hunks",
+          "symbol": null,
+          "new": [
+            22,
+            35
+          ],
+          "old": [
+            22,
+            31
+          ],
+          "hunks": [
+            {
+              "old_start": 22,
+              "old_lines": 10,
+              "new_start": 22,
+              "new_lines": 14
+            }
+          ],
+          "added": 5,
+          "deleted": 1,
+          "class": "review",
+          "reason": "code"
+        }
+      ],
+      "error": null
+    },
+    {
+      "chunker_version": "2",
+      "repo": "acme/docs",
+      "number": 9,
+      "base_sha": "a84056a28af9c6db798e41ab09665e99fe577bfa",
+      "head_sha": "49f995542e0c1747be635857a1c957e6718fb9d3",
+      "diff_source": "git merge-base",
+      "computed_at": "2026-01-12T15:20:04Z",
+      "totals": {
+        "lines": {
+          "changed": 18,
+          "review": 0,
+          "fold": 18,
+          "exclude": 0
+        },
+        "chunks": {
+          "review": 0,
+          "fold": 1,
+          "exclude": 0
+        }
+      },
+      "chunks": [
+        {
+          "id": "86372d1ab3415edde3f8a80bf8f9e209431c38cf",
+          "ordinal": 0,
+          "content_hash": "4ecbbc1c32c82687cf2980ea632d6c2ca2f7af98",
+          "path": "guides/api-keys.md",
+          "old_path": null,
+          "lang": "markdown",
+          "kind": "hunks",
+          "symbol": null,
+          "new": [
+            40,
+            63
+          ],
+          "old": [
+            40,
+            45
+          ],
+          "hunks": [
+            {
+              "old_start": 40,
+              "old_lines": 6,
+              "new_start": 40,
+              "new_lines": 24
+            }
+          ],
+          "added": 18,
+          "deleted": 0,
+          "class": "fold",
+          "reason": "docs"
+        }
+      ],
+      "error": null
+    }
+  ],
+  "high_paths": [
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "path": "db/migrations/014_key_expiry.sql"
+    }
+  ]
+}

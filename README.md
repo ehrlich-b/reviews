@@ -43,6 +43,10 @@ Open http://localhost:8080.
   stores the result per head; `GET /api/prs/{owner}/{repo}/{number}/chunks` serves the latest, with `stale: true`
   when the PR has moved past the head it chunked and `synced_head_sha`, the head the last sync saw (null when the
   PR isn't in the database), so a reader can tell chunks ahead of the sync from chunks behind it.
+- Serves sets of PRs and their stored reviews: `GET /api/sets` (the open PRs that belong together, once one is posted in
+  the review channel), `GET /api/sets/{id}` and `GET /api/prs/{owner}/{repo}/{number}/review` (findings joined to
+  chunks, scores, what a person must read, what is out of date; `?format=md` for agents). See
+  [docs/api.md](docs/api.md); `make sample` starts a local server with made-up data to build a UI against.
 
 ## Configuration
 
@@ -58,7 +62,8 @@ Everything site-specific comes from the environment. No site setting has a defau
 | `GITEA_ORG` | The Gitea org the mirrored repos live in (default `github`). | `github` |
 | `GITHUB_ORGS` | The GitHub org(s) the mirror stands for, comma-separated. Empty: no sync. | `acme` |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` | Optional Jira, for ticket titles. | `https://acme.example.com` |
-| `CHUNK_RESULTS_DIR` | Optional: the review runner's results tree, read for `GET /api/prs/{owner}/{repo}/{number}/chunks` (`OWNER/REPO/N/chunks/latest.json`). Unset: that route answers 404. | `/var/lib/review-runner/results` |
+| `CHUNK_RESULTS_DIR` | Optional: the review runner's results tree, read for `GET /api/prs/{owner}/{repo}/{number}/chunks` (`OWNER/REPO/N/chunks/latest.json`). Unset: that route answers 404. The set and review routes read `sets/ID/REVISION/*.json` under it. | `/var/lib/review-runner/results` |
+| `RESULTS_API_TOKEN` | The bearer token of `GET /api/sets`, `GET /api/sets/{id}` and `GET /api/prs/{owner}/{repo}/{number}/review`. Unset: those routes answer 404. | |
 | `RISK_TIERS_PATH` | Optional JSON file of risk tiers per open PR (`{"prs":[{"repo":"api","github":12,"tier":"high"}]}`); shows a badge and tightens nag thresholds. | `/var/lib/tiers/last-run.json` |
 
 ### Identity

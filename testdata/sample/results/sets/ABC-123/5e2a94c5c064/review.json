@@ -1,0 +1,98 @@
+{
+  "summary": "Customers can replace an API key while the old one keeps working for a day. The API creates the new key and sets an expiry on the old one, the web page adds a button, and the docs describe both.",
+  "verdict": "request_changes",
+  "design_assessment": "Keeping the old key alive for a fixed window is the right shape, and the expiry column fits the existing key table. The window is written in both the API and the web page, so the two can drift.",
+  "perspectives": [
+    {
+      "persona": "support",
+      "text": "Customers will ask why the old key still works. The page should show when it stops."
+    }
+  ],
+  "open_questions": [
+    {
+      "persona": "product",
+      "text": "Should an admin be able to end the old key right away?"
+    }
+  ],
+  "coverage_omissions": [
+    "go.sum was not read: it is a lockfile."
+  ],
+  "prs": [
+    {
+      "repo": "api",
+      "number": 41,
+      "summary": "Adds POST /keys/{id}/rotate, which creates a new key and expires the old one after a day."
+    },
+    {
+      "repo": "web",
+      "number": 17,
+      "summary": "Adds a rotate button to the key page and shows the new key once."
+    },
+    {
+      "repo": "docs",
+      "number": 9,
+      "summary": "Describes rotation and the one-day overlap."
+    }
+  ],
+  "findings": [
+    {
+      "repo": "api",
+      "number": 41,
+      "file": "keys/rotate.go",
+      "line": 33,
+      "snippet": "key, err := s.store.Key(ctx, id)",
+      "bucket": "Blocking",
+      "persona": "security",
+      "anchor": "keys/delete.go:27 checks the owner first",
+      "what": "The handler loads the key by id and never checks that it belongs to the caller's account.",
+      "why": "Any signed-in customer can rotate another customer's key and receive the new secret.",
+      "fix": "Load the key by id and account, as the delete handler does.",
+      "github_comment": "This loads the key by id without checking the account, so any signed-in customer can rotate someone else's key. Can we load it by id and account, as `keys/delete.go:27` does?"
+    },
+    {
+      "repo": "web",
+      "number": 17,
+      "file": "src/keys/RotateButton.tsx",
+      "line": 21,
+      "snippet": "const OVERLAP_HOURS = 24",
+      "bucket": "Nit",
+      "persona": "architect",
+      "anchor": "keys/rotate.go:14 holds the same number",
+      "what": "The page has its own copy of the one-day overlap.",
+      "why": "When the API's window changes, the page shows the wrong time.",
+      "fix": "Show the expiry the API returns.",
+      "github_comment": "nit: show the `expires_at` the API returns instead of a second copy of the window."
+    },
+    {
+      "repo": "docs",
+      "number": 9,
+      "file": "guides/errors.md",
+      "line": 12,
+      "snippet": "| 409 |",
+      "bucket": "Nit",
+      "persona": "support",
+      "anchor": "keys/rotate.go:47 returns 409",
+      "what": "The error list doesn't mention the 409 that a second rotation returns.",
+      "why": "A customer who sees it finds nothing in the docs.",
+      "fix": "Add a row for it.",
+      "github_comment": "nit: add the 409 a second rotation returns to this list."
+    }
+  ],
+  "merge_order": [
+    {
+      "repo": "api",
+      "number": 41,
+      "why": "The page and the docs use its endpoint."
+    },
+    {
+      "repo": "web",
+      "number": 17,
+      "why": "Needs the endpoint."
+    },
+    {
+      "repo": "docs",
+      "number": 9,
+      "why": "Describes what the other two ship."
+    }
+  ]
+}

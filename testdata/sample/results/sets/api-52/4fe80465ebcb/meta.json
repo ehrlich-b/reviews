@@ -1,0 +1,13 @@
+{
+  "prs": [
+    {
+      "repo": "acme/api",
+      "number": 52,
+      "head_sha": "8f8b1e4cf64f8d51663162743ba288cee5c8ffdf"
+    }
+  ],
+  "review_model": "example-large-model",
+  "scorer_model": "example-small-model",
+  "seconds": 150,
+  "cost_usd": 0.94
+}

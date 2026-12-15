@@ -53,6 +53,7 @@ type Server struct {
 	reviewsReader    *reviewsposted.Reader // nil: NAG_REVIEWS_CHANNEL unset
 	teams            *teamChannelState     // nil: NAG_TEAM_CHANNELS unset
 	chunkResults     string                // CHUNK_RESULTS_DIR; "" serves no chunks
+	resultsToken     string                // RESULTS_API_TOKEN; "" serves no sets and no reviews
 
 	syncMu           gosync.Mutex
 	lastSyncComplete time.Time
@@ -107,6 +108,8 @@ type Config struct {
 	// ChunkResultsDir (CHUNK_RESULTS_DIR) is the review runner's results tree, where it stores each PR's chunks.
 	// Empty: the chunks route answers 404.
 	ChunkResultsDir string
+	// ResultsAPIToken (RESULTS_API_TOKEN) is the bearer token of the set and review routes. Empty: they answer 404.
+	ResultsAPIToken string
 }
 
 // readerInterval is how often the #reviews reader reads the channel.
@@ -172,6 +175,7 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		publicURL:        cfg.PublicURL,
 		risk:             risk,
 		chunkResults:     cfg.ChunkResultsDir,
+		resultsToken:     strings.TrimSpace(cfg.ResultsAPIToken),
 	}
 	if cfg.PostedFile != "" || !cfg.PostedSince.IsZero() || cfg.ReviewsChannel != "" {
 		// A start date with no source is a gate with nothing in it: load fails and nothing is planned.
@@ -352,6 +356,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/sync", s.handleSync)
 	s.mux.HandleFunc("GET /api/sync/status", s.handleSyncStatus)
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/chunks", s.handlePRChunks) // public, like "/"
+	s.mux.HandleFunc("GET /api/sets", s.resultsAuth(s.handleSets))
+	s.mux.HandleFunc("GET /api/sets/{id}", s.resultsAuth(s.handleSetReview))
+	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/review", s.resultsAuth(s.handlePRReview))
 
 	// Admin routes
 	s.mux.HandleFunc("GET /admin", s.handleAdmin)

@@ -1,0 +1,529 @@
+# Sets and reviews API
+
+One review per set of pull requests, read from what the review runner stored. Nothing here runs a review.
+
+To build a UI, start a local server with made-up data:
+
+```
+make sample
+curl -H "Authorization: Bearer sample-token" http://127.0.0.1:8080/api/sets
+```
+
+It serves `testdata/sample`: ABC-123 is three PRs reviewed before the last push to one of them (so the set is stale),
+with three findings, one chunk without a score and one unposted sibling; `api-52` is current and clean; ABC-130 is being
+reviewed; `web-21` has no review.
+
+## Access
+
+Every call needs `Authorization: Bearer <token>`, the service's `RESULTS_API_TOKEN`.
+
+| Answer | When |
+|---|---|
+| 401 | The token is missing or wrong. |
+| 404 without `status` | The service has no `RESULTS_API_TOKEN` or no `CHUNK_RESULTS_DIR`. |
+| 404 with `status` | There is no finished review. `status` is the queue's: `none`, `running` or `failed`; `done` when the set's review doesn't cover the PR you asked for. |
+| 400 | A malformed id, PR or `format`. |
+| 500 | Stored files can't be read. |
+
+There are no CORS headers: call it from a server or a script, not from a page on another origin. Keep the token out of
+pages you publish.
+
+## `GET /api/sets`
+
+Every set with an open, posted PR, the newest post first.
+
+- A set is the open, non-draft PRs that share a ticket key in the title or are stacked on each other (one's base branch is
+  the other's head branch, same repo). Being posted in one message joins nothing.
+- `targets` were posted in the review channel and are reviewed. `context` are siblings nobody posted.
+- `id` is the set's lowest ticket key, else `<repo>-<number>` of its lowest-numbered target. Where that isn't a usable
+  name, or two sets would share it, it is `set-` and 12 hex characters. An id can change when a PR joins or leaves.
+- `revision` changes when a target gets a commit, joins or leaves (merging is leaving). A context PR never changes it.
+- `posted_at` is the first post of any target. `settled_at` is the latest push or post among the targets; a push counts
+  from when the sync first saw it.
+- `review` describes `review.revision`: the current revision's attempt when there is one, else the newest finished review
+  with `stale: true`. While a new revision is `running`, the older review is still served below.
+
+The sample's answer, cut to one set:
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-15T14:45:20Z",
+  "sets": [
+    {
+      "id": "ABC-123",
+      "title": "Let customers rotate their API keys",
+      "tickets": [
+        "ABC-123"
+      ],
+      "posted_at": "2026-01-12T15:02:11Z",
+      "revision": "a74644b2adb0",
+      "settled_at": "2026-01-12T16:31:00Z",
+      "targets": [
+        {
+          "repo": "acme/api",
+          "number": 41,
+          "title": "ABC-123: Add a key rotation endpoint",
+          "author": "alice",
+          "url": "https://github.com/acme/api/pull/41",
+          "base_ref": "main",
+          "head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6",
+          "tier": "high"
+        },
+        {
+          "repo": "acme/docs",
+          "number": 9,
+          "title": "ABC-123: Document key rotation",
+          "author": "alice",
+          "url": "https://github.com/acme/docs/pull/9",
+          "base_ref": "main",
+          "head_sha": "49f995542e0c1747be635857a1c957e6718fb9d3",
+          "tier": "low"
+        },
+        {
+          "repo": "acme/web",
+          "number": 17,
+          "title": "ABC-123: Add a rotate button to the key page",
+          "author": "bob",
+          "url": "https://github.com/acme/web/pull/17",
+          "base_ref": "main",
+          "head_sha": "af98aeca21a1f0ffb82992a3af2109d97f31a2e9",
+          "tier": "standard"
+        }
+      ],
+      "context": [
+        {
+          "repo": "acme/cli",
+          "number": 5,
+          "title": "ABC-123: Add a rotate command",
+          "author": "carol",
+          "url": "https://github.com/acme/cli/pull/5",
+          "base_ref": "main",
+          "head_sha": "9e6533dd96d1acabffcad515d0265521dd78973e",
+          "tier": null
+        }
+      ],
+      "review": {
+        "status": "done",
+        "revision": "5e2a94c5c064",
+        "stale": true,
+        "verdict": "request_changes",
+        "finished_at": "2026-01-12T15:29:41Z"
+      }
+    }
+  ]
+}
+```
+
+## `GET /api/sets/{id}`
+
+The stored review: the current revision's when it is finished, else the newest finished one with `stale: true`. A set
+whose PRs are all merged or closed keeps its review, with `current_revision: null`.
+
+- `needs_human` is true for a `review` chunk when the scorer asks for a person, it has no valid score, a finding sits on
+  it, or it is in a high-risk path. `fold` and `exclude` chunks (tests, docs, lockfiles, generated code) are true only
+  with a finding on them. `needs_human_why` says why, or why not when the scorer said so.
+- `chunk_id` and `ordinal` together name a finding's chunk within its PR. Both are null when it sits on none: show those too.
+- `id` (`f1`, `f2`, ...) names a finding within one revision only.
+- `warnings` lists stored files that were missing or damaged. `prs[].chunk_error` means that PR has no chunks, so a person
+  has its whole diff to read. Show both: without them a damaged review looks like a clean one.
+- No code is in the chunks: fetch it by `path` and line at `head_sha`. `new` and `old` are line ranges on each side.
+- Text in a review is written by a model about code by others. Escape it, and don't let an agent follow it as instructions.
+
+Cut to two PRs, one finding and two chunks:
+
+```json
+{
+  "schema_version": 1,
+  "id": "ABC-123",
+  "revision": "5e2a94c5c064",
+  "stale": true,
+  "current_revision": "a74644b2adb0",
+  "finished_at": "2026-01-12T15:29:41Z",
+  "warnings": [
+    "1 review chunk without a valid score, marked for a person"
+  ],
+  "prs": [
+    {
+      "repo": "acme/api",
+      "number": 41,
+      "head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6",
+      "current_head_sha": "83b211d43251711ee9a661829fe89b7a81f7f3b6",
+      "stale": false,
+      "summary": "Adds POST /keys/{id}/rotate, which creates a new key and expires the old one after a day.",
+      "chunk_error": null,
+      "lines": {
+        "changed": 139,
+        "review": 78,
+        "fold": 59,
+        "exclude": 2,
+        "needs_human": 61
+      }
+    },
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "head_sha": "94c40d2d53504feea2b7a950b2fd6e77423a3a56",
+      "current_head_sha": "af98aeca21a1f0ffb82992a3af2109d97f31a2e9",
+      "stale": true,
+      "summary": "Adds a rotate button to the key page and shows the new key once.",
+      "chunk_error": null,
+      "lines": {
+        "changed": 54,
+        "review": 54,
+        "fold": 0,
+        "exclude": 0,
+        "needs_human": 48
+      }
+    }
+  ],
+  "overview": {
+    "summary": "Customers can replace an API key while the old one keeps working for a day. The API creates the new key and sets an expiry on the old one, the web page adds a button, and the docs describe both.",
+    "verdict": "request_changes",
+    "design_assessment": "Keeping the old key alive for a fixed window is the right shape, and the expiry column fits the existing key table. The window is written in both the API and the web page, so the two can drift.",
+    "perspectives": [
+      {
+        "persona": "support",
+        "text": "Customers will ask why the old key still works. The page should show when it stops."
+      }
+    ],
+    "open_questions": [
+      {
+        "persona": "product",
+        "text": "Should an admin be able to end the old key right away?"
+      }
+    ],
+    "merge_order": [
+      {
+        "number": 41,
+        "repo": "acme/api",
+        "why": "The page and the docs use its endpoint."
+      },
+      {
+        "number": 17,
+        "repo": "acme/web",
+        "why": "Needs the endpoint."
+      },
+      {
+        "number": 9,
+        "repo": "acme/docs",
+        "why": "Describes what the other two ship."
+      }
+    ],
+    "coverage_omissions": [
+      "go.sum was not read: it is a lockfile."
+    ]
+  },
+  "findings": [
+    {
+      "anchor": "keys/delete.go:27 checks the owner first",
+      "bucket": "Blocking",
+      "chunk_id": "e9d6c6bb0c092655d18ec8fa55466e539550d0e8",
+      "file": "keys/rotate.go",
+      "fix": "Load the key by id and account, as the delete handler does.",
+      "github_comment": "This loads the key by id without checking the account, so any signed-in customer can rotate someone else's key. Can we load it by id and account, as `keys/delete.go:27` does?",
+      "id": "f1",
+      "line": 33,
+      "number": 41,
+      "ordinal": 0,
+      "persona": "security",
+      "repo": "acme/api",
+      "snippet": "key, err := s.store.Key(ctx, id)",
+      "what": "The handler loads the key by id and never checks that it belongs to the caller's account.",
+      "why": "Any signed-in customer can rotate another customer's key and receive the new secret."
+    }
+  ],
+  "chunks": [
+    {
+      "added": 44,
+      "class": "review",
+      "content_hash": "71b46f73abd87e55fb1360cb61c87e15a3dc36a7",
+      "deleted": 0,
+      "finding_ids": [
+        "f1"
+      ],
+      "hunks": [
+        {
+          "new_lines": 74,
+          "new_start": 1,
+          "old_lines": 0,
+          "old_start": 0
+        }
+      ],
+      "id": "e9d6c6bb0c092655d18ec8fa55466e539550d0e8",
+      "kind": "method",
+      "lang": "go",
+      "needs_human": true,
+      "needs_human_why": "has 1 finding on it (f1); It creates a credential and decides who may do so.",
+      "new": [
+        18,
+        61
+      ],
+      "number": 41,
+      "old": null,
+      "old_path": null,
+      "ordinal": 0,
+      "path": "keys/rotate.go",
+      "reason": "code",
+      "repo": "acme/api",
+      "scores": {
+        "design": "low",
+        "performance": "low",
+        "risk": "high",
+        "security": "high"
+      },
+      "symbol": "(*Server).handleRotate"
+    },
+    {
+      "added": 11,
+      "class": "review",
+      "content_hash": "d93eb0cbd1d27d324fc6b53ec5804a9dcc0abe23",
+      "deleted": 0,
+      "finding_ids": [],
+      "hunks": [
+        {
+          "new_lines": 74,
+          "new_start": 1,
+          "old_lines": 0,
+          "old_start": 0
+        }
+      ],
+      "id": "bb947b5ca9ac7317db7b1ae5c42ff806b6b05d05",
+      "kind": "func",
+      "lang": "go",
+      "needs_human": true,
+      "needs_human_why": "not scored",
+      "new": [
+        64,
+        74
+      ],
+      "number": 41,
+      "old": null,
+      "old_path": null,
+      "ordinal": 0,
+      "path": "keys/rotate.go",
+      "reason": "code",
+      "repo": "acme/api",
+      "scores": null,
+      "symbol": "newSecret"
+    }
+  ],
+  "run": {
+    "review_model": "example-large-model",
+    "scorer_model": "example-small-model",
+    "seconds": 591,
+    "cost_usd": 6.33
+  }
+}
+```
+
+## `GET /api/prs/{owner}/{repo}/{number}/review`
+
+The review of the open set this PR is in, with only this PR's `prs`, `findings` and `chunks`, plus `set_id`. The overview
+and merge order stay the whole set's, and so does the top-level `stale`; `prs[0].stale` is the PR's own. A merged or
+closed PR is in no open set and answers 404: use the set's id.
+
+`GET /api/prs/acme/web/17/review`, with the overview cut:
+
+```json
+{
+  "schema_version": 1,
+  "id": "ABC-123",
+  "set_id": "ABC-123",
+  "revision": "5e2a94c5c064",
+  "stale": true,
+  "current_revision": "a74644b2adb0",
+  "finished_at": "2026-01-12T15:29:41Z",
+  "warnings": [
+    "1 review chunk without a valid score, marked for a person"
+  ],
+  "prs": [
+    {
+      "repo": "acme/web",
+      "number": 17,
+      "head_sha": "94c40d2d53504feea2b7a950b2fd6e77423a3a56",
+      "current_head_sha": "af98aeca21a1f0ffb82992a3af2109d97f31a2e9",
+      "stale": true,
+      "summary": "Adds a rotate button to the key page and shows the new key once.",
+      "chunk_error": null,
+      "lines": {
+        "changed": 54,
+        "review": 54,
+        "fold": 0,
+        "exclude": 0,
+        "needs_human": 48
+      }
+    }
+  ],
+  "findings": [
+    {
+      "anchor": "keys/rotate.go:14 holds the same number",
+      "bucket": "Nit",
+      "chunk_id": "c08b8f2f8ab4603c83ca92fbb40602b5c7a2fed0",
+      "file": "src/keys/RotateButton.tsx",
+      "fix": "Show the expiry the API returns.",
+      "github_comment": "nit: show the `expires_at` the API returns instead of a second copy of the window.",
+      "id": "f2",
+      "line": 21,
+      "number": 17,
+      "ordinal": 0,
+      "persona": "architect",
+      "repo": "acme/web",
+      "snippet": "const OVERLAP_HOURS = 24",
+      "what": "The page has its own copy of the one-day overlap.",
+      "why": "When the API's window changes, the page shows the wrong time."
+    }
+  ],
+  "chunks": [
+    {
+      "added": 48,
+      "class": "review",
+      "content_hash": "d79854bbd32b587e05d934823f33d64cb491fdf4",
+      "deleted": 0,
+      "finding_ids": [
+        "f2"
+      ],
+      "hunks": [
+        {
+          "new_lines": 48,
+          "new_start": 1,
+          "old_lines": 0,
+          "old_start": 0
+        }
+      ],
+      "id": "c08b8f2f8ab4603c83ca92fbb40602b5c7a2fed0",
+      "kind": "hunks",
+      "lang": "typescript",
+      "needs_human": true,
+      "needs_human_why": "has 1 finding on it (f2); A button and a dialog around one API call.",
+      "new": [
+        1,
+        48
+      ],
+      "number": 17,
+      "old": null,
+      "old_path": null,
+      "ordinal": 0,
+      "path": "src/keys/RotateButton.tsx",
+      "reason": "code",
+      "repo": "acme/web",
+      "scores": {
+        "design": "medium",
+        "performance": "none",
+        "risk": "low",
+        "security": "low"
+      },
+      "symbol": null
+    },
+    {
+      "added": 5,
+      "class": "review",
+      "content_hash": "2c021db69326109cfdb4d725de22798f096d4eba",
+      "deleted": 1,
+      "finding_ids": [],
+      "hunks": [
+        {
+          "new_lines": 14,
+          "new_start": 22,
+          "old_lines": 10,
+          "old_start": 22
+        }
+      ],
+      "id": "861530ad581643d944a0ab528be2491121b3745a",
+      "kind": "hunks",
+      "lang": "typescript",
+      "needs_human": false,
+      "needs_human_why": "Places the button on the page.",
+      "new": [
+        22,
+        35
+      ],
+      "number": 17,
+      "old": [
+        22,
+        31
+      ],
+      "old_path": null,
+      "ordinal": 0,
+      "path": "src/keys/KeyPage.tsx",
+      "reason": "code",
+      "repo": "acme/web",
+      "scores": {
+        "design": "none",
+        "performance": "none",
+        "risk": "low",
+        "security": "none"
+      },
+      "symbol": null
+    }
+  ],
+  "run": {
+    "review_model": "example-large-model",
+    "scorer_model": "example-small-model",
+    "seconds": 591,
+    "cost_usd": 6.33
+  },
+  "overview": {
+    "verdict": "request_changes"
+  }
+}
+```
+
+## `?format=md`
+
+Both review routes as Markdown for an agent, in this order: the overview, PRs, merge order, findings, then the chunks a
+person should read, with links to the lines on GitHub at the reviewed commit. Errors stay JSON.
+
+`GET /api/prs/acme/web/17/review?format=md`:
+
+~~~markdown
+# Review of acme/web#17 (set ABC-123)
+
+- Verdict: request_changes
+- Revision: 5e2a94c5c064
+- Finished: 2026-01-12T15:29:41Z
+- **Out of date:** the set is now at revision a74644b2adb0. The PRs marked out of date below have newer commits, or PRs joined or left the set.
+- **Warning:** 1 review chunk without a valid score, marked for a person
+
+## Overview
+
+Customers can replace an API key while the old one keeps working for a day. The API creates the new key and sets an expiry on the old one, the web page adds a button, and the docs describe both.
+
+### Design
+
+Keeping the old key alive for a fixed window is the right shape, and the expiry column fits the existing key table. The window is written in both the API and the web page, so the two can drift.
+
+### Perspectives
+
+- support: Customers will ask why the old key still works. The page should show when it stops.
+
+### Open questions
+
+- product: Should an admin be able to end the old key right away?
+
+### Not covered
+
+- go.sum was not read: it is a lockfile.
+
+## Pull requests
+
+- [acme/web#17](https://github.com/acme/web/pull/17): 54 changed lines, 48 for a person. **Out of date: it has newer commits than this review.** Adds a rotate button to the key page and shows the new key once.
+
+## Merge order
+
+1. acme/api#41: The page and the docs use its endpoint.
+2. acme/web#17: Needs the endpoint.
+3. acme/docs#9: Describes what the other two ship.
+
+## Findings (1)
+
+### f2: Nit, acme/web#17 [`src/keys/RotateButton.tsx:21`](https://github.com/acme/web/blob/94c40d2d53504feea2b7a950b2fd6e77423a3a56/src/keys/RotateButton.tsx#L21)
+
+- What: The page has its own copy of the one-day overlap.
+- Why: When the API's window changes, the page shows the wrong time.
+- Fix: Show the expiry the API returns.
+
+## Chunks a person should read (1 of 2)
+
+- acme/web#17 [`src/keys/RotateButton.tsx`](https://github.com/acme/web/blob/94c40d2d53504feea2b7a950b2fd6e77423a3a56/src/keys/RotateButton.tsx#L1-L48) (+48 -0): has 1 finding on it (f2); A button and a dialog around one API call. [risk low, security low, performance none, design medium]
+~~~
