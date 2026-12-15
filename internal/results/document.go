@@ -189,12 +189,13 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		warn("the stored chunks can't be read, so no chunk is listed: a person has every changed line to read")
 		stored.PRs, stored.HighPaths = nil, nil
 	}
-	names := namer{byShort: map[string]string{}}
+	// The stored chunks come first: they name the repos the reviewer saw, even when an owner was renamed since.
+	names := namer{stored: map[string]string{}, open: map[string]string{}}
 	for _, p := range stored.PRs {
-		names.add(p.located)
+		names.add(names.stored, p.located)
 	}
 	for _, t := range cur.Targets {
-		names.add(located{t.Repo, t.Number})
+		names.add(names.open, located{t.Repo, t.Number})
 	}
 	prAt := map[string]int{}
 	addPR := func(repo string, number int) int {
@@ -219,6 +220,7 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		if p.Error != nil {
 			warn("%s#%d was not cut into chunks (%s): a person has its whole diff to read", repo, p.Number, *p.Error)
 		}
+		lines := 0
 		for i, raw := range p.Chunks {
 			var out map[string]any
 			if json.Unmarshal(raw, &out) != nil || out == nil {
@@ -230,9 +232,15 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 				warn("%s#%d: stored chunk %d is damaged: a person has it to read", repo, p.Number, i)
 				v.Class = chunk.ClassReview
 			}
+			lines += v.Added + v.Deleted
 			out["repo"], out["number"] = repo, p.Number
 			doc.Chunks = append(doc.Chunks, out)
 			doc.view.chunks = append(doc.view.chunks, v)
+		}
+		if p.Error == nil && lines != p.Totals.Lines.Changed {
+			msg := fmt.Sprintf("the stored chunks hold %d of %d changed lines", lines, p.Totals.Lines.Changed)
+			pr.ChunkError = &msg
+			warn("%s#%d: %s: a person has its whole diff to read", repo, p.Number, msg)
 		}
 	}
 	for _, p := range review.PRs {
@@ -241,6 +249,11 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		}
 		i := addPR(names.full(p.located), p.Number)
 		doc.PRs[i].Summary = p.Summary
+	}
+	if rev == cur.Revision { // a target the files forgot still shows up, as one without chunks
+		for _, t := range cur.Targets {
+			addPR(t.Repo, t.Number)
+		}
 	}
 	for i := range doc.PRs {
 		pr := &doc.PRs[i]
@@ -255,6 +268,7 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			pr.CurrentHeadSHA = &head
 			// Without the reviewed head, the set's own answer stands.
 			pr.Stale = (pr.HeadSHA == nil && doc.Stale) || (pr.HeadSHA != nil && *pr.HeadSHA != head)
+			doc.Stale = doc.Stale || pr.Stale // a set that is no longer open can still hold a PR that moved
 		}
 	}
 
@@ -277,18 +291,39 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 		k := fileKey(c.located, c.Chunk.Path)
 		chunksOf[k] = append(chunksOf[k], i)
 	}
+	// A finding that can't be placed may sit on any chunk of its file, or of its PR or the set when those are unknown
+	// too, so all of them go to a person. The keys are a file key, a PR key and "".
+	doubt := map[string]bool{}
+	if review.Findings == nil {
+		warn("the stored review has no list of findings: every review chunk is marked for a person")
+		doubt[""] = true
+	}
+	if review.Verdict == nil {
+		warn("the stored review has no verdict")
+	}
 	for i, raw := range review.Findings {
 		f := finding{id: fmt.Sprintf("f%d", i+1), chunk: -1}
 		var out map[string]any
 		if json.Unmarshal(raw, &out) != nil || out == nil {
-			warn("stored finding %d is damaged and left out", i+1)
+			warn("stored finding %d is damaged and left out: every review chunk is marked for a person", i+1)
+			doubt[""] = true
 			continue
 		}
-		if err := json.Unmarshal(raw, &f); err != nil {
-			warn("stored finding %d is damaged: it may not be joined to its chunk", i+1)
-		}
+		damaged := json.Unmarshal(raw, &f) != nil
 		f.Repo = names.full(f.located)
 		f.chunk = place(f, doc.view.chunks, chunksOf[fileKey(f.located, f.path())])
+		if damaged || (f.chunk < 0 && f.Line <= 0) {
+			warn("stored finding %d names no usable line: every review chunk it may sit on is marked for a person", i+1)
+			_, known := prAt[sets.Key(f.Repo, f.Number)]
+			switch {
+			case len(chunksOf[fileKey(f.located, f.path())]) > 0:
+				doubt[fileKey(f.located, f.path())] = true
+			case known:
+				doubt[sets.Key(f.Repo, f.Number)] = true
+			default:
+				doubt[""] = true
+			}
+		}
 		out["id"], out["repo"], out["chunk_id"], out["ordinal"] = f.id, f.Repo, nil, nil
 		if f.chunk >= 0 {
 			c := &doc.view.chunks[f.chunk]
@@ -303,11 +338,16 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 	highKnown := stored.HighPaths != nil
 	if highKnown {
 		for _, h := range *stored.HighPaths {
+			if h.Repo == "" || h.Number <= 0 || h.Path == "" {
+				highKnown = false
+				continue
+			}
 			h.Repo = names.full(h.located)
 			high[fileKey(h.located, h.Path)] = true
 		}
-	} else if chunksErr == nil {
-		warn("the list of high-risk paths is missing: every review chunk is marked for a person")
+	}
+	if !highKnown && chunksErr == nil {
+		warn("the list of high-risk paths is missing or damaged: every review chunk is marked for a person")
 	}
 	scores, scorer := s.scores(dir, names, warn)
 	unscored := 0
@@ -324,6 +364,9 @@ func (s *Store) Load(id string, cur Current) (*Document, error) {
 			c.scores = sc.levels
 		}
 		if review {
+			if doubt[""] || doubt[sets.Key(c.Repo, c.Number)] || doubt[fileKey(c.located, c.Chunk.Path)] {
+				why = append(why, "a finding that couldn't be placed may be on it")
+			}
 			inHigh := high[fileKey(c.located, c.Chunk.Path)] || (c.OldPath != nil && high[fileKey(c.located, *c.OldPath)])
 			switch {
 			case inHigh:
@@ -394,12 +437,16 @@ func (d *Document) ForPR(repo string, number int) (*Document, bool) {
 
 // place is the chunk a finding sits on, -1 for none. Lines are the head file's. A declaration holds every line of its
 // extent; other chunks hold only their hunks, since what lies between two hunks is unchanged code. In a deleted file
-// the only lines are the old ones. A finding without a line sits on its file's chunk when the file has just one.
+// the only lines are the old ones. A declaration deleted from a file that stays has no head lines, so it holds its hunks
+// there. A finding sits on its file's only chunk when it has no line, or when the chunk has none (a rename or a mode
+// change).
 func place(f finding, chunks []chunkView, candidates []int) int {
-	if f.Line <= 0 {
-		if len(candidates) == 1 {
+	if len(candidates) == 1 {
+		if c := chunks[candidates[0]]; f.Line <= 0 || (c.New == nil && c.Old == nil && len(c.Hunks) == 0) {
 			return candidates[0]
 		}
+	}
+	if f.Line <= 0 {
 		return -1
 	}
 	deleted := true // nothing of the file is left at the head
@@ -415,13 +462,14 @@ func place(f finding, chunks []chunkView, candidates []int) int {
 			best, bestSpan = i, to-from
 		}
 	}
-	for _, declarations := range []bool{true, false} {
+	const extents, goneDeclarations, hunks = 0, 1, 2
+	for _, pass := range []int{extents, goneDeclarations, hunks} {
 		for _, i := range candidates {
 			c := chunks[i]
-			if (c.Kind != "hunks" && c.Kind != "file") != declarations {
+			if (c.Kind == "hunks" || c.Kind == "file") != (pass == hunks) || (pass == goneDeclarations && c.New != nil) {
 				continue
 			}
-			if declarations {
+			if pass == extents {
 				if deleted && c.Old != nil {
 					consider(i, c.Old[0], c.Old[1])
 				} else if c.New != nil {
@@ -559,30 +607,35 @@ func total(raw json.RawMessage) *float64 {
 	return &sum
 }
 
-// namer turns the repo a stored file names into "owner/name": the reviewer writes repos without their owner.
-type namer struct {
-	byShort map[string]string // "name#12" -> "owner/name", "" when two owners share it
-}
+// namer turns the repo a stored file names into "owner/name": the reviewer writes repos without their owner. Both maps
+// go from "name#12" to "owner/name", "" when two owners share it.
+type namer struct{ stored, open map[string]string }
 
-func (n namer) add(at located) {
+func (n namer) add(to map[string]string, at located) {
 	if !strings.Contains(at.Repo, "/") {
 		return
 	}
 	k := sets.Key(at.Repo[strings.IndexByte(at.Repo, '/')+1:], at.Number)
-	if old, ok := n.byShort[k]; ok && !strings.EqualFold(old, at.Repo) {
-		n.byShort[k] = ""
+	if old, ok := to[k]; ok && !strings.EqualFold(old, at.Repo) {
+		to[k] = ""
 		return
 	}
-	n.byShort[k] = at.Repo
+	to[k] = at.Repo
 }
 
 func (n namer) full(at located) string {
-	if !strings.Contains(at.Repo, "/") {
-		if full := n.byShort[sets.Key(at.Repo, at.Number)]; full != "" {
-			return full
-		}
+	if strings.Contains(at.Repo, "/") {
+		return at.Repo
 	}
-	return at.Repo
+	k := sets.Key(at.Repo, at.Number)
+	full, ok := n.stored[k]
+	if !ok {
+		full = n.open[k]
+	}
+	if full == "" {
+		return at.Repo
+	}
+	return full
 }
 
 func fileKey(at located, file string) string { return sets.Key(at.Repo, at.Number) + "\x00" + file }

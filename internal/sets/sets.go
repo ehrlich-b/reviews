@@ -28,7 +28,7 @@ type PR struct {
 	Title   string
 	Author  string
 	URL     string
-	Ticket  string // the ticket key in the title, "" for none
+	Ticket  string // the first ticket key in the title, "" for none
 	HeadRef string
 	BaseRef string
 	// DefaultBase is whether BaseRef is the repo's default branch. Such a PR isn't stacked on anything: without this,
@@ -78,7 +78,7 @@ type Set struct {
 	Tickets   []string  `json:"tickets"`
 	PostedAt  time.Time `json:"posted_at"` // the first post of any target
 	Revision  string    `json:"revision"`
-	SettledAt time.Time `json:"settled_at"` // the latest push or post among the targets, never later than now
+	SettledAt time.Time `json:"settled_at"` // the latest push or post among the targets
 	Targets   []Member  `json:"targets"`    // the members that were posted
 	Context   []Member  `json:"context"`    // the members nobody posted
 }
@@ -170,7 +170,9 @@ func build(g []PR, in Input) (Set, bool) {
 			s.PostedAt = posted
 		}
 		for _, t := range []time.Time{posted, p.PushedAt} {
-			if t.After(s.SettledAt) {
+			// A commit can carry a date in the future. It says nothing about when the push was, and a set that settles in
+			// the future, or at every "now", would never be reviewed.
+			if t.After(s.SettledAt) && !t.After(in.Now) {
 				s.SettledAt = t
 			}
 		}
@@ -178,9 +180,8 @@ func build(g []PR, in Input) (Set, bool) {
 	if len(s.Targets) == 0 {
 		return s, false
 	}
-	// A commit can carry a date in the future; a set that settles in the future would never be reviewed.
-	if s.SettledAt.After(in.Now) {
-		s.SettledAt = in.Now
+	if s.SettledAt.IsZero() {
+		s.SettledAt = s.PostedAt
 	}
 	s.PostedAt = s.PostedAt.UTC().Truncate(time.Second)
 	s.SettledAt = s.SettledAt.UTC().Truncate(time.Second)

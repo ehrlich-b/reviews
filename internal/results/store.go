@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -57,9 +58,8 @@ type Status struct {
 }
 
 type statusFile struct {
-	Status     string     `json:"status"`
-	StartedAt  *time.Time `json:"started_at"`
-	FinishedAt *time.Time `json:"finished_at"`
+	Status                string
+	StartedAt, FinishedAt *time.Time
 }
 
 // Status is the review of the set's current revision when there is one, in any state, so a scheduler sees that this
@@ -174,21 +174,37 @@ func started(st statusFile) time.Time {
 	return *st.StartedAt
 }
 
-// status reads one revision's status.json; ok is false when there is none. One that can't be parsed is a failed
-// attempt: something ran, and nothing it left can be trusted.
+// status reads one revision's status.json; ok is false when there is none. One that can't be read or parsed is a failed
+// attempt: something ran, and nothing it left can be trusted. It is no error, so one bad file doesn't take the queue
+// down, and not "none", so the review isn't run again and again. A bad time is only left out.
 func (s *Store) status(id, rev string) (statusFile, bool, error) {
 	raw, err := s.read(path.Join("sets", id, rev, "status.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return statusFile{}, false, nil
 	}
 	if err != nil {
-		return statusFile{}, false, fmt.Errorf("set %s revision %s: %w", id, rev, err)
+		log.Printf("set %s revision %s: %v", id, rev, err)
+		return statusFile{Status: Failed}, true, nil
 	}
-	var st statusFile
-	if json.Unmarshal(raw, &st) != nil || (st.Status != Running && st.Status != Done && st.Status != Failed) {
+	var file struct {
+		Status     string          `json:"status"`
+		StartedAt  json.RawMessage `json:"started_at"`
+		FinishedAt json.RawMessage `json:"finished_at"`
+	}
+	err = json.Unmarshal(raw, &file)
+	st := statusFile{Status: file.Status, StartedAt: when(file.StartedAt), FinishedAt: when(file.FinishedAt)}
+	if err != nil || (st.Status != Running && st.Status != Done && st.Status != Failed) {
 		return statusFile{Status: Failed}, true, nil
 	}
 	return st, true, nil
+}
+
+func when(raw json.RawMessage) *time.Time {
+	var t *time.Time
+	if json.Unmarshal(raw, &t) != nil {
+		return nil
+	}
+	return t
 }
 
 func (s *Store) readJSON(name string, into any) error {

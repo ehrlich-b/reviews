@@ -194,9 +194,85 @@ func TestDamagedChunks(t *testing.T) {
 	}
 }
 
+// Files that parse but are damaged may add marks and warnings, never take a mark away.
+func TestDamageNeverClears(t *testing.T) {
+	one := func(f string) string { return `{"verdict":"approve","findings":[` + f + `]}` }
+	for name, tc := range map[string]struct {
+		review, chunks string
+		want           string // chunks that must go to a person
+	}{
+		"empty review":         {`{}`, chunksJSON, "fgh"},
+		"null review":          {`null`, chunksJSON, "fgh"},
+		"no findings list":     {`{"verdict":"approve"}`, chunksJSON, "fgh"},
+		"a line as text":       {one(`{"repo":"api","number":7,"file":"a.go","line":"15"}`), chunksJSON, "fgh"},
+		"no line":              {one(`{"repo":"api","number":7,"file":"a.go","line":null}`), chunksJSON, "fgh"},
+		"a number as text":     {one(`{"repo":"api","number":"7","file":"a.go","line":15}`), chunksJSON, "fgh"},
+		"not an object":        {one(`7`), chunksJSON, "fgh"},
+		"a null high path":     {one(``), strings.Replace(chunksJSON, `"high_paths":[`, `"high_paths":[null,`, 1), "fgh"},
+		"a nameless high path": {one(``), strings.Replace(chunksJSON, `"path":"db/x.sql"}]`, `"file":"db/x.sql"}]`, 1), "fgh"},
+		"lost chunks":          {one(``), strings.Replace(chunksJSON, `"changed":40`, `"changed":41`, 1), "h"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tr := full(t)
+			tr.write(rev1+"/review.json", tc.review)
+			tr.write(rev1+"/chunks.json", tc.chunks)
+			d, err := tr.open().Load("ABC-1", current)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := needs(d)
+			for _, id := range tc.want {
+				if got[string(id)] == "" {
+					t.Errorf("%c isn't for a person: %v", id, got)
+				}
+			}
+			if len(d.Warnings) == 0 || (name == "lost chunks") != (d.PRs[0].ChunkError != nil) {
+				t.Errorf("warnings %v, chunk error %v", d.Warnings, d.PRs[0].ChunkError)
+			}
+		})
+	}
+}
+
+func TestPRsComeFromEverySource(t *testing.T) {
+	cur := current
+	cur.Targets = append([]sets.Member{{Repo: "acme/web", Number: 3}}, cur.Targets...)
+	d, err := full(t).open().Load("ABC-1", cur)
+	if err != nil || len(d.PRs) != 2 || d.PRs[1].Repo != "acme/web" || d.PRs[1].ChunkError == nil || len(d.Warnings) == 0 {
+		t.Errorf("a target the files forgot: %v %+v", err, d.PRs)
+	}
+	// The owner was renamed after the review.
+	cur.Targets = []sets.Member{{Repo: "newco/api", Number: 7}}
+	cur.Revision = rev2
+	if d, err = full(t).open().Load("ABC-1", cur); err != nil || len(d.PRs) != 1 || d.Findings[0]["chunk_id"] != "f" {
+		t.Errorf("a renamed owner: %v %+v", err, d.PRs)
+	}
+	// The set is gone, but its PR is open elsewhere with a newer head.
+	d, err = full(t).open().Load("ABC-1", Current{Heads: map[string]string{"acme/api#7": "newer"}})
+	if err != nil || !d.Stale || !strings.Contains(d.Markdown(), "**Out of date:**") {
+		t.Errorf("a moved PR of a closed set isn't stale: %v", err)
+	}
+}
+
+func TestBadStatusFiles(t *testing.T) {
+	tr := full(t)
+	tr.write(rev1+"/status.json", `{"status":"done","started_at":7,"finished_at":""}`)
+	if st, err := tr.open().Status("ABC-1", rev1); err != nil || st.Status != Done || st.FinishedAt != nil {
+		t.Errorf("a bad time: %+v %v", st, err)
+	}
+	p := filepath.Join(tr.dir, "sets", "ABC-1", rev1, "status.json")
+	os.Remove(p)
+	os.Mkdir(p, 0o755)
+	if st, err := tr.open().Status("ABC-1", rev1); err != nil || st.Status != Failed {
+		t.Errorf("an unreadable status: %+v %v", st, err)
+	}
+}
+
 func TestPlace(t *testing.T) {
 	file := strings.Replace(chunksJSON, `"path":"a.go","kind":"func","symbol":"f","new":[10,20],"old":null,"hunks":[{"old_start":1,"old_lines":0,"new_start":1,"new_lines":40}]`,
 		`"path":"gone.go","kind":"func","symbol":"f","new":null,"old":[10,20],"hunks":[{"old_start":10,"old_lines":11,"new_start":0,"new_lines":0}]`, 1)
+	gone := strings.Replace(chunksJSON, `"symbol":"g","new":[22,30],"old":null,"hunks":[]`,
+		`"symbol":"g","new":null,"old":[22,30],"hunks":[{"old_start":20,"old_lines":12,"new_start":21,"new_lines":4}]`, 1)
+	mode := strings.Replace(chunksJSON, `{"id":"u","ordinal":0,`, `{"id":"m","ordinal":0,"path":"run.sh","kind":"mode","hunks":[],"class":"review"},{"id":"u","ordinal":0,`, 1)
 	for _, tc := range []struct {
 		chunks, file string
 		line         any
@@ -210,6 +286,8 @@ func TestPlace(t *testing.T) {
 		{chunksJSON, "db/x.sql", 20, nil},     // between two hunks: unchanged code
 		{chunksJSON, "other/a.go", 12, nil},   // another file
 		{chunksJSON, "a.go", `"twelve"`, nil}, // not a line
+		{gone, "a.go", 22, "g"},               // a deleted function, at the head lines of its hunk
+		{mode, "run.sh", 1, "m"},              // a chunk without lines
 		{file, "gone.go", 12, "f"},            // a deleted file has only old lines
 	} {
 		tr := full(t)

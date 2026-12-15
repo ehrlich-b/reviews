@@ -141,7 +141,7 @@ func TestTimesAndTitle(t *testing.T) {
 	}
 	in.PRs[0].PushedAt = now.Add(48 * time.Hour)
 	in.TicketTitles = map[string]string{"ABC-1": "Faster search"}
-	if s = Build(in)[0]; !s.SettledAt.Equal(now) || s.Title != "Faster search" {
+	if s = Build(in)[0]; !s.SettledAt.Equal(at(4)) || s.Title != "Faster search" {
 		t.Errorf("a commit dated in the future: settled %v, title %q", s.SettledAt, s.Title)
 	}
 }

@@ -31,7 +31,9 @@ func (d *Document) Markdown() string {
 	if d.FinishedAt != nil {
 		p("- Finished: %s", d.FinishedAt.UTC().Format("2006-01-02T15:04:05Z"))
 	}
-	if d.Stale {
+	if d.Stale && d.CurrentRevision == nil {
+		p("- **Out of date:** PRs marked out of date below have newer commits.")
+	} else if d.Stale {
 		p("- **Out of date:** the set is now at revision %s. The PRs marked out of date below have newer commits, or PRs joined or left the set.", *d.CurrentRevision)
 	}
 	for _, w := range d.Warnings {

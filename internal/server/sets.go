@@ -204,7 +204,7 @@ func (s *Server) currentSets(now time.Time) ([]sets.Set, map[string]string, erro
 			HeadRef: ref.head, BaseRef: ref.base, DefaultBase: defaults[strings.ToLower(p.Repo)+"\x00"+ref.base],
 			HeadSHA: deref(p.HeadSHA), Ticket: deref(p.TicketKey), Tier: s.risk.tier(p.Repo, p.Number),
 			PushedAt: parseTime(deref(p.LastCommitAt))}
-		if seen := parseTime(p.HeadSeenAt); seen.After(sp.PushedAt) {
+		if seen := parseTime(p.HeadSeenAt); seen.After(sp.PushedAt) || sp.PushedAt.After(now) {
 			sp.PushedAt = seen
 		}
 		if sp.Ticket != "" {

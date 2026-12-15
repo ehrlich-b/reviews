@@ -23,7 +23,7 @@ Every call needs `Authorization: Bearer <token>`, the service's `RESULTS_API_TOK
 | 404 without `status` | The service has no `RESULTS_API_TOKEN` or no `CHUNK_RESULTS_DIR`. |
 | 404 with `status` | There is no finished review. `status` is the queue's: `none`, `running` or `failed`; `done` when the set's review doesn't cover the PR you asked for. |
 | 400 | A malformed id, PR or `format`. |
-| 500 | Stored files can't be read. |
+| 500 | The results tree or a finished review can't be read. One set's unreadable status is `failed`, not a 500. |
 
 There are no CORS headers: call it from a server or a script, not from a page on another origin. Keep the token out of
 pages you publish.
@@ -32,7 +32,7 @@ pages you publish.
 
 Every set with an open, posted PR, the newest post first.
 
-- A set is the open, non-draft PRs that share a ticket key in the title or are stacked on each other (one's base branch is
+- A set is the open, non-draft PRs that share a ticket key (the first in the title) or are stacked on each other (one's base branch is
   the other's head branch, same repo). Being posted in one message joins nothing.
 - `targets` were posted in the review channel and are reviewed. `context` are siblings nobody posted.
 - `id` is the set's lowest ticket key, else `<repo>-<number>` of its lowest-numbered target. Where that isn't a usable
@@ -48,7 +48,7 @@ The sample's answer, cut to one set:
 ```json
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T14:45:20Z",
+  "generated_at": "2026-12-15T15:00:10Z",
   "sets": [
     {
       "id": "ABC-123",
@@ -121,7 +121,8 @@ The stored review: the current revision's when it is finished, else the newest f
 whose PRs are all merged or closed keeps its review, with `current_revision: null`.
 
 - `needs_human` is true for a `review` chunk when the scorer asks for a person, it has no valid score, a finding sits on
-  it, or it is in a high-risk path. `fold` and `exclude` chunks (tests, docs, lockfiles, generated code) are true only
+  it, or it, or it is in a high-risk path. When the findings or the high-risk paths are damaged, every chunk they may concern is
+  marked too. `fold` and `exclude` chunks (tests, docs, lockfiles, generated code) are true only
   with a finding on them. `needs_human_why` says why, or why not when the scorer said so.
 - `chunk_id` and `ordinal` together name a finding's chunk within its PR. Both are null when it sits on none: show those too.
 - `id` (`f1`, `f2`, ...) names a finding within one revision only.
