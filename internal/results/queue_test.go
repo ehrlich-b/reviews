@@ -98,12 +98,12 @@ func TestStatusWithWhatIsToCome(t *testing.T) {
 		{None, Pending, Pending}, {None, None, None}, {Done, Pending, Done}, {Failed, Pending, Failed},
 		{Running, Running, Running}, {Running, Pending, Pending}, {Running, None, Running},
 	} {
-		if got := (Status{Status: c.status, Revision: &r1}).With(Next{State: c.next}, r1).Status; got != c.want {
+		if got := (Status{Status: c.status, Revision: &r1}).With(Next{State: c.next}, r1, true, time.Now()).Status; got != c.want {
 			t.Errorf("%s with next %s is %s, want %s", c.status, c.next, got, c.want)
 		}
 	}
 	// A run on older commits is no witness about these.
-	if got := (Status{Status: Running, Revision: &r1}).With(Next{State: Pending}, "r2").Status; got != Running {
+	if got := (Status{Status: Running, Revision: &r1}).With(Next{State: Pending}, "r2", true, time.Now()).Status; got != Running {
 		t.Errorf("another revision's run became %s", got)
 	}
 }

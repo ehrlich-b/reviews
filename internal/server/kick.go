@@ -45,8 +45,10 @@ func (s *Server) kickAuth(next http.HandlerFunc) http.HandlerFunc {
 // upcoming is what is known about the reviews to come, for one request.
 type upcoming struct {
 	queue *results.Queue
-	kicks []db.Kick            // the unused ones and today's
+	kicks []db.Kick // the unused ones and today's
+	now   time.Time
 	open  map[string]time.Time // set id -> its newest kick that no run took
+	use   func(db.Kick)        // stores that a kick is over
 }
 
 // upcoming reads the scheduler's file and the kicks, and stores which kicks the file says were taken: a later file may
@@ -56,7 +58,12 @@ func (s *Server) upcoming(store *results.Store, open []sets.Set, now time.Time) 
 	if err != nil {
 		return nil, err
 	}
-	u := &upcoming{queue: store.Queue(now), kicks: kicks, open: map[string]time.Time{}}
+	u := &upcoming{now: now, queue: store.Queue(now), kicks: kicks, open: map[string]time.Time{}}
+	u.use = func(k db.Kick) {
+		if err := s.store.UseKick(k.ID, now); err != nil {
+			log.Printf("results: %v", err) // the next read tries again
+		}
+	}
 	for _, k := range kicks {
 		if k.Used {
 			continue
@@ -66,10 +73,8 @@ func (s *Server) upcoming(store *results.Store, open []sets.Set, now time.Time) 
 			continue
 		}
 		if u.queue != nil {
-			if used := u.queue.Sets[id].KickUsed; used != nil && !k.At.After(*used) {
-				if err := s.store.UseKick(k.ID, now); err != nil {
-					log.Printf("results: %v", err) // the file still says so next time
-				}
+			if u.queue.Sets[id].Used(k.At) {
+				u.use(k)
 				continue
 			}
 		}
@@ -112,12 +117,22 @@ func (u *upcoming) state(store *results.Store, set sets.Set, heads map[string]st
 	if set.Revision == "" {
 		return queueSet{set, st, notOpen()}, nil
 	}
+	current := st.Status == results.Done && !st.Stale
+	if _, ok := u.open[set.ID]; ok && current {
+		// What it was for is reviewed, undone or merged: the kick is over. Kept, it would start a review of a later push.
+		for _, k := range u.kicks {
+			if !k.Used && kickedSet(k, []sets.Set{set}) != "" {
+				u.use(k)
+			}
+		}
+		delete(u.open, set.ID)
+	}
 	var kicked *time.Time
 	if at, ok := u.open[set.ID]; ok {
 		kicked = &at
 	}
-	next := results.NextReview(u.queue, set.ID, set.Revision, kicked, st.Status == results.Done && !st.Stale)
-	return queueSet{set, st.With(next, set.Revision), next}, nil
+	next := results.NextReview(u.queue, set.ID, set.Revision, kicked, current)
+	return queueSet{set, st.With(next, set.Revision, u.queue != nil, u.now), next}, nil
 }
 
 // notOpen is what is to come for a set or PR that isn't in the queue: nothing.

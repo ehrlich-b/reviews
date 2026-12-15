@@ -557,7 +557,8 @@ curl -X POST -H "Authorization: Bearer sample-kick-token" -d '{"by": "alice"}' h
 | 404 with `status` | Not a posted set: post the PR in the review channel first. |
 | 429 | The set had its kicks for today (`RESULTS_KICKS_PER_DAY`, a UTC day). `Retry-After` says when the next is taken. |
 
-A kick lasts until a run starts on the set, so commits pushed in between are reviewed with it.
+A kick lasts until a run starts on the set, so commits pushed in between are reviewed with it. It also ends when the set's
+review is current without one: a push was undone, or the PR with the new commit merged.
 
 ## For the scheduler: `queue.json`
 
@@ -570,7 +571,7 @@ temporary name and renames it, at least every 20 minutes; an older or missing fi
   "enabled": true,
   "sets": {
     "web-21": {"revision": "0123456789ab", "state": "pending", "reason": "quiet", "not_before": "2026-01-12T16:10:00Z",
-               "kicked_at": null, "kick_used": null}
+               "kicked_at": null, "kicks_used": []}
   }
 }
 ```
@@ -578,7 +579,8 @@ temporary name and renames it, at least every 20 minutes; an older or missing fi
 - `enabled: false` means off, whatever the sets say.
 - An entry counts only for the `revision` it names.
 - It learns of a kick from `next.kicked_at` in `GET /api/sets`. `kicked_at` is the kick an entry waits with or runs for.
-  `kick_used` is the newest kick a run took: the service then forgets that kick and older ones of the set.
+  `kicks_used` are the kicks of this set that runs took, and the service forgets them.
+- A last file before the scheduler is switched off says `"enabled": false, "stopped": true`. That one doesn't age.
 
 ## `?format=md`
 

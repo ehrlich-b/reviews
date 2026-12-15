@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"slices"
 	"time"
 )
 
@@ -21,6 +22,9 @@ const (
 // queueMaxAge is how old the scheduler's file may be. It is rewritten every minute or so.
 const queueMaxAge = 20 * time.Minute
 
+// runMax is longer than any run may take. A run that was killed outright can't write that it ended.
+const runMax = 4 * time.Hour
+
 // Next is what is to come for a set, beside the review it has.
 type Next struct {
 	State     string     `json:"state"` // pending, running or none
@@ -33,18 +37,22 @@ type Next struct {
 type Queue struct {
 	UpdatedAt time.Time             `json:"updated_at"`
 	Enabled   bool                  `json:"enabled"` // false: nothing starts, whatever the sets say
+	Stopped   bool                  `json:"stopped"` // off until a newer file: nothing writes one, so this one doesn't age
 	Sets      map[string]QueueEntry `json:"sets"`
 }
 
 // QueueEntry is one set in queue.json.
 type QueueEntry struct {
-	Revision  string     `json:"revision"`
-	State     string     `json:"state"`
-	Reason    *string    `json:"reason"`
-	NotBefore *time.Time `json:"not_before"`
-	KickedAt  *time.Time `json:"kicked_at"` // the kick this entry is about: one it waits with, or the one being run
-	KickUsed  *time.Time `json:"kick_used"` // the newest kick a run took: it and older ones are over
+	Revision  string      `json:"revision"`
+	State     string      `json:"state"`
+	Reason    *string     `json:"reason"`
+	NotBefore *time.Time  `json:"not_before"`
+	KickedAt  *time.Time  `json:"kicked_at"`  // the kick this entry is about: one it waits with, or the one being run
+	KicksUsed []time.Time `json:"kicks_used"` // those runs took: they are over
 }
+
+// Used says whether a run took the kick of that time.
+func (e QueueEntry) Used(at time.Time) bool { return slices.ContainsFunc(e.KicksUsed, at.Equal) }
 
 // Queue reads queue.json. It is nil when the file is missing, damaged or old: the scheduler then may have stopped, and what
 // it last said is no answer.
@@ -55,6 +63,9 @@ func (s *Store) Queue(now time.Time) *Queue {
 			log.Printf("results: queue.json: %v", err)
 		}
 		return nil
+	}
+	if q.Stopped && !q.Enabled {
+		return &q
 	}
 	if age := now.Sub(q.UpdatedAt); age > queueMaxAge || age < -queueMaxAge {
 		return nil
@@ -103,10 +114,14 @@ func NextReview(q *Queue, id, revision string, kicked *time.Time, current bool) 
 }
 
 // With is the review's state in the light of what is to come. "none" then means that no review is coming. A run that was
-// killed leaves "running" behind: the scheduler saying that this revision waits for a run is the better witness.
-func (st Status) With(next Next, revision string) Status {
+// killed leaves "running" behind: the scheduler saying that this revision waits for a run is the better witness. So is a
+// scheduler that is there (told) and doesn't say it runs, once no run could take that long.
+func (st Status) With(next Next, revision string, told bool, now time.Time) Status {
 	if next.State == Pending && (st.Status == None || (st.Status == Running && st.Revision != nil && *st.Revision == revision)) {
 		st.Status = Pending
+	}
+	if told && st.Status == Running && next.State != Running && st.startedAt != nil && now.Sub(*st.startedAt) > runMax {
+		st.Status = Failed
 	}
 	return st
 }

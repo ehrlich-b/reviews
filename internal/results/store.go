@@ -61,6 +61,7 @@ type Status struct {
 	Stale       bool       `json:"stale"`
 	Verdict     *string    `json:"verdict"`
 	FinishedAt  *time.Time `json:"finished_at"`
+	startedAt   *time.Time
 }
 
 type statusFile struct {
@@ -95,7 +96,7 @@ func (s *Store) Status(id string, cur Current) (Status, error) {
 		}
 	}
 	out := Status{Status: c.st.Status, Revision: &c.rev, StoredSetID: &c.id, Stale: cur.Revision != "" && !c.current,
-		FinishedAt: c.st.FinishedAt}
+		FinishedAt: c.st.FinishedAt, startedAt: c.st.StartedAt}
 	if c.st.Status == Done {
 		var review struct {
 			Verdict *string `json:"verdict"`
