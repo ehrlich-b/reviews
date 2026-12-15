@@ -53,6 +53,9 @@ type Config struct {
 	PublicURL    string // PUBLIC_URL: where people reach the service
 	Issuer       string // GOOGLE_ISSUER; empty is Google. Another one is for tests.
 	Now          func() time.Time
+	// Allowed says whether someone of the domain may come in. It is asked on every request, so a no counts at once. Nil lets
+	// in the whole domain.
+	Allowed func(email string) (bool, error)
 }
 
 // Off is why there is no sign-in with these settings, "" when there is.
@@ -83,6 +86,7 @@ type Auth struct {
 	store     *db.Store
 	google    *google
 	domain    string
+	allow     func(email string) (bool, error)
 	base      string // the public URL, scheme and host only
 	secure    bool
 	now       func() time.Time
@@ -109,7 +113,7 @@ func New(store *db.Store, c Config) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Auth{store: store, base: base, secure: strings.HasPrefix(base, "https:"), now: c.Now,
+	a := &Auth{store: store, base: base, secure: strings.HasPrefix(base, "https:"), now: c.Now, allow: c.Allowed,
 		domain: strings.ToLower(strings.TrimPrefix(strings.TrimSpace(c.Domain), "@"))}
 	if a.now == nil {
 		a.now = time.Now
@@ -217,15 +221,35 @@ func (a *Auth) Session(r *http.Request) (Person, error) {
 	return a.person(p, err)
 }
 
-// person checks the domain again: the setting may have changed since they signed in.
+// person checks the domain and the admins' word again: both may have changed since they signed in.
 func (a *Auth) person(p db.AuthPerson, err error) (Person, error) {
-	if errors.Is(err, db.ErrAuthGone) || (err == nil && !a.allowed(p.Email)) {
+	if errors.Is(err, db.ErrAuthGone) {
 		return Person{}, ErrNobody
 	}
 	if err != nil {
 		return Person{}, err
 	}
+	if in, err := a.letIn(p.Email); err != nil {
+		return Person{}, err
+	} else if !in {
+		return Person{}, ErrNobody
+	}
 	return Person{Sub: p.Sub, Email: p.Email}, nil
+}
+
+// letIn says whether someone Google vouched for may come in.
+func (a *Auth) letIn(email string) (bool, error) {
+	if !a.InDomain(email) {
+		return false, nil
+	}
+	if a.allow == nil {
+		return true, nil
+	}
+	in, err := a.allow(email)
+	if err != nil {
+		return false, fmt.Errorf("may %q come in: %w", email, err)
+	}
+	return in, nil
 }
 
 // LoginURL is where a browser goes to sign in and come back to r.
@@ -239,8 +263,8 @@ func (a *Auth) SameOrigin(r *http.Request) bool {
 	return o == "" || o == a.base
 }
 
-// allowed says whether an address is in the allowed domain. No domain allows none.
-func (a *Auth) allowed(email string) bool {
+// InDomain says whether an address is in the allowed domain. No domain allows none.
+func (a *Auth) InDomain(email string) bool {
 	at := strings.LastIndexByte(email, '@')
 	return a.domain != "" && at > 0 && strings.EqualFold(email[at+1:], a.domain)
 }

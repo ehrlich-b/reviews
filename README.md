@@ -71,14 +71,19 @@ Everything site-specific comes from the environment. No site setting has a defau
 
 ### Sign-in
 
-Reading a review and asking for one need a person who signed in with Google. The dashboard, `/nag`, `/me` and `/metrics`
-stay open. Without a client id and secret sign-in is off: reviews and kicks answer 404, there is no `/mcp`, and the log
+Reading a review and asking for one need a person who signed in with Google and is on a team. The dashboard, `/nag`, `/me`
+and `/metrics` stay open. An admin puts people on teams at `/admin`, and ties each GitHub login to an email and a Slack
+account first: the service takes nobody on a team without all three. Leaving the last team ends the access at once. People who
+signed in with Google and aren't on a team are listed there too.
+
+Admins are the emails in `ADMIN_EMAILS`. They sign in the same way, in a browser, and need no team. Without a client id and secret sign-in is off: reviews and kicks answer 404, there is no `/mcp`, and the log
 says so once at the start. See [docs/api.md](docs/api.md#sign-in).
 
 | Variable | Meaning | Example |
 |---|---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google OAuth client of type "Web application". Its redirect URI is `PUBLIC_URL` and `/auth/google/callback`. | |
-| `ALLOWED_EMAIL_DOMAIN` | The Google Workspace domain whose accounts may sign in. Unset: nobody. | `example.com` |
+| `ALLOWED_EMAIL_DOMAIN` | The Google Workspace domain people's accounts must be in. Unset: nobody gets in. | `example.com` |
+| `ADMIN_EMAILS` | Who may use `/admin`, by the email they sign in with. Empty: nobody. | `alice@example.com,bob@example.com` |
 | `PUBLIC_URL` | Also the sign-in's address: https (or http on localhost), without a path. | `https://reviews.example.com` |
 | `GOOGLE_ISSUER` | Another OpenID Connect issuer, for tests. | |
 
@@ -95,7 +100,6 @@ says so once at the start. See [docs/api.md](docs/api.md#sign-in).
 
 | Variable | Meaning | Example |
 |---|---|---|
-| `ADMIN_TOKEN` | Password for `/admin` and the admin API. Empty: admin is off. | |
 | `PUBLIC_URL` | The dashboard's public URL, for links in DMs. | `https://reviews.example.com` |
 | `NAG_POLICY_REPOS` | Repos (`owner/repo`) the nag and the SLA series cover. Empty: none. | `acme/api,acme/web` |
 | `APPROVED_LANE_REPOS` | Repo names where merging without review is the approved process. | `docs` |
@@ -105,6 +109,7 @@ says so once at the start. See [docs/api.md](docs/api.md#sign-in).
 
 | Variable | Meaning | Example |
 |---|---|---|
+| `NAG_LINK_KEY` | Signs the links in DMs. Unset: a key the service makes once and keeps in its database. | |
 | `NAG_MODE` | `off` (default), `shadow` (plan only), `digest` (one daily DM to the admin), `redirect` (every DM to one Slack user), `live`. | `shadow` |
 | `NAG_ENABLED`, `NAG_DRY_RUN` | `NAG_ENABLED=false` or `NAG_DRY_RUN=true` caps any mode at shadow. | `true`, `false` |
 | `NAG_ADMIN_LOGIN` | The admin's GitHub login (digest recipient; never routed reviews). | `alice` |

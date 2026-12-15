@@ -134,13 +134,13 @@ func TestNagEnabledFalseWins(t *testing.T) {
 
 func TestAdminOffSwitch(t *testing.T) {
 	s, slack := bootedServer(t, liveSettings())
-	s.adminToken = "secret"
+	s.linkKey = "secret"
 	s.mux = http.NewServeMux()
 	s.routes()
 	s.fullSyncOK = tuesday2pm
 
 	req := httptest.NewRequest("POST", "/api/admin/nag", strings.NewReader(`{"off":true}`))
-	req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+	asAdmin(t, s, req)
 	rr := httptest.NewRecorder()
 	s.ServeHTTP(rr, req)
 	if rr.Code != 204 {
@@ -158,7 +158,7 @@ func TestAdminOffSwitch(t *testing.T) {
 		t.Fatalf("nag-plan without auth: %d", rr.Code)
 	}
 	req = httptest.NewRequest("GET", "/admin/nag-plan", nil)
-	req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+	asAdmin(t, s, req)
 	rr = httptest.NewRecorder()
 	s.ServeHTTP(rr, req)
 	if !strings.Contains(rr.Body.String(), "mode: off") {
@@ -169,12 +169,12 @@ func TestAdminOffSwitch(t *testing.T) {
 // The admin's "they'll review this" writes the same ack rows as /me's "I'll review this", and undoes them.
 func TestAdminNagAck(t *testing.T) {
 	s, _ := bootedServer(t, liveSettings())
-	s.adminToken = "secret"
+	s.linkKey = "secret"
 	s.mux = http.NewServeMux()
 	s.routes()
 	post := func(body string) int {
 		req := httptest.NewRequest("POST", "/api/admin/nag/ack", strings.NewReader(body))
-		req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+		asAdmin(t, s, req)
 		rr := httptest.NewRecorder()
 		s.ServeHTTP(rr, req)
 		return rr.Code
@@ -330,7 +330,7 @@ func TestRereadDropsClosedAndMovedPRs(t *testing.T) {
 
 func TestNotMeLink(t *testing.T) {
 	s, _ := bootedServer(t, liveSettings())
-	s.adminToken = "secret"
+	s.linkKey = "secret"
 	s.mux = http.NewServeMux()
 	s.routes()
 	until := time.Now().AddDate(0, 0, 3).UTC().Format("2006-01-02")
@@ -361,7 +361,7 @@ func TestNotMeLink(t *testing.T) {
 // Links in a DM expire: a forwarded or leaked one can't mute someone or re-route their PR months later.
 func TestNagLinksExpire(t *testing.T) {
 	s, _ := bootedServer(t, liveSettings())
-	s.adminToken = "secret"
+	s.linkKey = "secret"
 	s.mux = http.NewServeMux()
 	s.routes()
 	old := time.Now().AddDate(0, 0, -1).UTC().Format("2006-01-02")
@@ -525,7 +525,7 @@ func TestRedirectDMsCarryNoOptOutLinks(t *testing.T) {
 		st.Mode, st.RedirectSlackID = mode, "U-dry"
 		s, _ := bootedServer(t, st)
 		ts := &textSlack{}
-		s.dm, s.adminToken, s.publicURL = ts, "secret", "https://reviews.example.com"
+		s.dm, s.linkKey, s.publicURL = ts, "secret", "https://reviews.example.com"
 		s.fullSyncOK = tuesday2pm
 		s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
 		afternoon(s)

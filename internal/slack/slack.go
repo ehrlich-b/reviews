@@ -12,6 +12,7 @@ type SlackUser struct {
 	DisplayName string
 	RealName    string
 	TZ          string // IANA zone from the user's Slack profile
+	Email       string // "" unless the token has users:read.email
 }
 
 type Client struct {
@@ -74,6 +75,7 @@ func (c *Client) ListUsers() ([]SlackUser, error) {
 			Profile struct {
 				DisplayName string `json:"display_name"`
 				RealName    string `json:"real_name"`
+				Email       string `json:"email"`
 			} `json:"profile"`
 			TZ      string `json:"tz"`
 			Deleted bool   `json:"deleted"`
@@ -98,6 +100,7 @@ func (c *Client) ListUsers() ([]SlackUser, error) {
 			DisplayName: m.Profile.DisplayName,
 			RealName:    m.Profile.RealName,
 			TZ:          m.TZ,
+			Email:       m.Profile.Email,
 		})
 	}
 	return users, nil

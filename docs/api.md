@@ -19,7 +19,7 @@ reviewed; `web-21` has no review.
 
 ## Access
 
-A person signs in with Google. An app sends their access token as `Authorization: Bearer <token>`; a browser that opens a
+A person signs in with Google and must be on a team, where an admin puts them at `/admin`. An app sends their access token as `Authorization: Bearer <token>`; a browser that opens a
 review is sent to sign in and back. A kick takes only an access token, not a browser's sign-in. The scheduler's
 `RESULTS_API_TOKEN` reads `GET /api/sets` and nothing else.
 
@@ -36,6 +36,22 @@ review is sent to sign in and back. A kick takes only an access token, not a bro
 There are no CORS headers: call it from a server or a script, not from a page on another origin. Keep the token out of
 pages you publish.
 
+## From a script
+
+[`clients/reviews-token`](../clients/reviews-token) prints an access token. It is one Python file without packages. The first
+time, it opens the browser to sign in; after that it gets new tokens by itself, until it goes unused for 30 days or the person
+leaves their team. Nothing long-lived has to be copied anywhere.
+
+```
+export REVIEWS_URL=https://reviews.example.com
+curl -H "Authorization: Bearer $(reviews-token)" "$REVIEWS_URL/api/sets"
+curl -X POST -H "Authorization: Bearer $(reviews-token)" "$REVIEWS_URL/api/sets/ABC-123/kick"
+```
+
+Ask it for a token before each request: one lasts 30 minutes, and a stored one that still works is printed again. Scripts that
+run at the same time share the sign-in. `reviews-token --no-login` never opens a browser and exits 3 when a person is
+needed. On a computer without a browser, open the address it prints on your own and paste back the one you end on.
+
 ## Sign-in
 
 The service is an OAuth 2.1 authorization server for its own MCP endpoint, `/mcp`, and the same tokens work on the routes
@@ -51,6 +67,7 @@ does all of this by itself:
 3. `POST /oauth/token`. An access token lasts 30 minutes. A refresh token works once, and lasts 30 days from the last
    refresh. `resource` may be left out everywhere.
 
+- Every request checks that the person is still on a team, or an admin. Nobody off the teams gets past the sign-in.
 - Every refresh asks Google whether the account still exists and is in the allowed domain, and so does a browser's session
   every 30 minutes. A no ends all of that person's sign-ins. While Google can't be reached its last yes stands for a day; after that a refresh answers 503.
 - A refresh token that is used again within 30 seconds still works, and gives the same next refresh token: an answer got

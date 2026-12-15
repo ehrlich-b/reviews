@@ -1,17 +1,15 @@
 package server
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
 	"embed"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	gosync "sync"
 	"time"
@@ -34,7 +32,8 @@ type Server struct {
 	syncer *reviewsync.Syncer
 	orgs   []string
 
-	adminToken       string
+	adminEmails      []string
+	linkKey          string // signs the links in the nag's DMs
 	slackClient      *slack.Client
 	dm               nag.Sender
 	nagSettings      nag.Settings
@@ -80,7 +79,8 @@ type Server struct {
 }
 
 type Config struct {
-	AdminToken       string
+	AdminEmails      []string // ADMIN_EMAILS: who runs the site, by the email they sign in with
+	LinkKey          string   // NAG_LINK_KEY; empty: a key of its own from the database
 	SlackClient      *slack.Client
 	Nag              nag.Settings
 	NagThresholdDays int
@@ -172,7 +172,8 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		tmpl:             tmpl,
 		syncer:           syncer,
 		orgs:             orgs,
-		adminToken:       cfg.AdminToken,
+		adminEmails:      cfg.AdminEmails,
+		linkKey:          strings.TrimSpace(cfg.LinkKey),
 		slackClient:      cfg.SlackClient,
 		nagSettings:      cfg.Nag,
 		slackMappings:    cfg.SlackMappings,
@@ -190,6 +191,14 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 	if s.kicksPerDay <= 0 {
 		s.kicksPerDay = 3
 	}
+	if s.linkKey == "" {
+		if key, err := store.AuthKey("nag links"); err != nil {
+			log.Printf("nag: the DMs get no links: %v", err)
+		} else {
+			s.linkKey = hex.EncodeToString(key)
+		}
+	}
+	cfg.SignIn.Allowed = s.maySignIn
 	if why := cfg.SignIn.Off(); why != "" {
 		log.Printf("sign-in is off: %s; no review is served and no kick is taken", why)
 	} else if a, err := auth.New(store, cfg.SignIn); err != nil {
@@ -389,17 +398,14 @@ func (s *Server) routes() {
 	}
 
 	// Admin routes
-	s.mux.HandleFunc("GET /admin", s.handleAdmin)
-	s.mux.HandleFunc("POST /api/admin/login", s.handleAdminLogin)
+	s.mux.HandleFunc("GET /admin", s.adminAuth(s.handleAdmin))
 	s.mux.HandleFunc("POST /api/admin/team", s.adminAuth(s.handleAdminCreateTeam))
 	s.mux.HandleFunc("DELETE /api/admin/team", s.adminAuth(s.handleAdminDeleteTeam))
 	s.mux.HandleFunc("POST /api/admin/team/member", s.adminAuth(s.handleAdminAddMember))
 	s.mux.HandleFunc("DELETE /api/admin/team/member", s.adminAuth(s.handleAdminRemoveMember))
-	s.mux.HandleFunc("POST /api/admin/slack", s.adminAuth(s.handleAdminSetSlack))
-	s.mux.HandleFunc("DELETE /api/admin/slack", s.adminAuth(s.handleAdminRemoveSlack))
-	s.mux.HandleFunc("GET /api/admin/slack/mappings", s.adminAuth(s.handleAdminSlackMappings))
-	s.mux.HandleFunc("GET /api/admin/slack/users", s.adminAuth(s.handleAdminSlackUsers))
-	s.mux.HandleFunc("GET /api/admin/github/users", s.adminAuth(s.handleAdminGithubUsers))
+	s.mux.HandleFunc("GET /api/admin/people", s.adminAuth(s.handleAdminPeople))
+	s.mux.HandleFunc("POST /api/admin/person", s.adminAuth(s.handleAdminSetPerson))
+	s.mux.HandleFunc("DELETE /api/admin/person", s.adminAuth(s.handleAdminRemovePerson))
 	s.mux.HandleFunc("GET /admin/nag-plan", s.adminAuth(s.handleNagPlan))
 	s.mux.HandleFunc("GET /admin/review-load", s.adminAuth(s.handleReviewLoad))
 	s.mux.HandleFunc("GET /admin/digest", s.adminAuth(s.handleDigest))
@@ -453,121 +459,24 @@ func (s *Server) handleSyncStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// signAdminToken creates an HMAC-signed session token: base64(expiry|sig)
-func (s *Server) signAdminToken(expiry time.Time) string {
-	exp := strconv.FormatInt(expiry.Unix(), 10)
-	mac := hmac.New(sha256.New, []byte(s.adminToken))
-	mac.Write([]byte(exp))
-	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return base64.RawURLEncoding.EncodeToString([]byte(exp + "|" + sig))
-}
-
-// verifyAdminToken checks the HMAC-signed session token
-func (s *Server) verifyAdminToken(token string) bool {
-	raw, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return false
-	}
-	parts := strings.SplitN(string(raw), "|", 2)
-	if len(parts) != 2 {
-		return false
-	}
-	exp, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil || time.Now().Unix() > exp {
-		return false
-	}
-	mac := hmac.New(sha256.New, []byte(s.adminToken))
-	mac.Write([]byte(parts[0]))
-	expected := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(parts[1]), []byte(expected))
-}
-
-func (s *Server) adminAuthed(r *http.Request) bool {
-	if s.adminToken == "" {
-		return false
-	}
-	c, err := r.Cookie("reviews_admin")
-	if err != nil {
-		return false
-	}
-	return s.verifyAdminToken(c.Value)
-}
-
-// Admin auth middleware
-func (s *Server) adminAuth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.adminAuthed(r) {
-			http.Error(w, "unauthorized", 401)
-			return
-		}
-		next(w, r)
-	}
-}
-
-func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
-	if s.adminToken == "" {
-		http.Error(w, "admin not configured (set ADMIN_TOKEN)", 503)
-		return
-	}
-	var body struct {
-		Token string `json:"token"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Token == "" {
-		http.Error(w, "bad request", 400)
-		return
-	}
-	if body.Token != s.adminToken {
-		http.Error(w, "unauthorized", 401)
-		return
-	}
-	signed := s.signAdminToken(time.Now().Add(7 * 24 * time.Hour))
-	http.SetCookie(w, &http.Cookie{
-		Name:     "reviews_admin",
-		Value:    signed,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   7 * 24 * 60 * 60,
-	})
-	w.WriteHeader(204)
-}
-
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
-	if s.adminToken == "" {
-		http.Error(w, "admin not configured (set ADMIN_TOKEN)", 503)
-		return
-	}
-
-	if !s.adminAuthed(r) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := s.tmpl.ExecuteTemplate(w, "admin", nil); err != nil {
-			log.Printf("render admin: %v", err)
-		}
-		return
-	}
-
 	teams, _ := s.store.ListTeams()
 	memberships, _ := s.store.ListTeamMemberships()
-	slackMappings, _ := s.store.ListSlackMappings()
 	uncategorized, _ := s.store.ListUncategorizedAuthors()
 
 	type adminData struct {
-		Authed         bool
-		Teams          []string
-		Memberships    map[string][]string
-		SlackMappings  []db.SlackMapping
-		Uncategorized  []db.UncategorizedAuthor
-		HasSlackClient bool
-		NagMode        string
+		Email         string
+		Teams         []string
+		Memberships   map[string][]string
+		Uncategorized []db.UncategorizedAuthor
+		NagMode       string
 	}
 	data := adminData{
-		Authed:         true,
-		Teams:          teams,
-		Memberships:    memberships,
-		SlackMappings:  slackMappings,
-		Uncategorized:  uncategorized,
-		HasSlackClient: s.slackClient != nil,
-		NagMode:        nagModeLabel(s),
+		Email:         signedInAs(r),
+		Teams:         teams,
+		Memberships:   memberships,
+		Uncategorized: uncategorized,
+		NagMode:       nagModeLabel(s),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -615,7 +524,15 @@ func (s *Server) handleAdminAddMember(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", 400)
 		return
 	}
-	if err := s.store.AddTeamMembership(body.Team, body.Username); err != nil {
+	p, err := s.complete(body.Username)
+	if errors.Is(err, errIncomplete) {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	if err == nil {
+		err = s.store.AddTeamMembership(body.Team, p.Login)
+	}
+	if err != nil {
 		log.Printf("add team member: %v", err)
 		http.Error(w, "internal error", 500)
 		return
@@ -636,89 +553,6 @@ func (s *Server) handleAdminRemoveMember(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.WriteHeader(204)
-}
-
-func (s *Server) handleAdminSetSlack(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		GithubUsername string `json:"github_username"`
-		SlackUserID    string `json:"slack_user_id"`
-		Timezone       string `json:"timezone"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.GithubUsername == "" || body.SlackUserID == "" {
-		http.Error(w, "bad request", 400)
-		return
-	}
-	if body.Timezone == "" {
-		body.Timezone = "America/New_York"
-	}
-	if err := s.store.SetSlackMapping(body.GithubUsername, body.SlackUserID, body.Timezone); err != nil {
-		log.Printf("set slack mapping: %v", err)
-		http.Error(w, "internal error", 500)
-		return
-	}
-	w.WriteHeader(204)
-}
-
-func (s *Server) handleAdminRemoveSlack(w http.ResponseWriter, r *http.Request) {
-	user := r.URL.Query().Get("user")
-	if user == "" {
-		http.Error(w, "bad request", 400)
-		return
-	}
-	if err := s.store.RemoveSlackMapping(user); err != nil {
-		log.Printf("remove slack mapping: %v", err)
-		http.Error(w, "internal error", 500)
-		return
-	}
-	w.WriteHeader(204)
-}
-
-func (s *Server) handleAdminSlackMappings(w http.ResponseWriter, r *http.Request) {
-	mappings, err := s.store.ListSlackMappings()
-	if err != nil {
-		http.Error(w, "internal error", 500)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(mappings)
-}
-
-func (s *Server) handleAdminSlackUsers(w http.ResponseWriter, r *http.Request) {
-	s.slackCacheMu.RLock()
-	users := s.slackCache
-	s.slackCacheMu.RUnlock()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(users)
-}
-
-func (s *Server) handleAdminGithubUsers(w http.ResponseWriter, r *http.Request) {
-	known, err := s.store.ListKnownAuthors()
-	if err != nil {
-		http.Error(w, "internal error", 500)
-		return
-	}
-	mappings, err := s.store.ListSlackMappings()
-	if err != nil {
-		http.Error(w, "internal error", 500)
-		return
-	}
-	seen := map[string]bool{}
-	users := make([]string, 0, len(known)+len(mappings))
-	for _, a := range known {
-		if !seen[a] {
-			seen[a] = true
-			users = append(users, a)
-		}
-	}
-	for _, m := range mappings {
-		if !seen[m.GithubUsername] {
-			seen[m.GithubUsername] = true
-			users = append(users, m.GithubUsername)
-		}
-	}
-	sort.Strings(users)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(users)
 }
 
 type ticketGroup struct {

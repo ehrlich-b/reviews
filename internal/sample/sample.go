@@ -76,11 +76,19 @@ func Load(store *db.Store, file string) error {
 	return nil
 }
 
-// SignIn gives email an access token that works for a year, without a sign-in: "rva_" and whatever the caller likes.
+// SignIn puts email on a team and gives it an access token that works for a year, without a sign-in: "rva_" and whatever the
+// caller likes.
 func SignIn(store *db.Store, email, token string) error {
 	hash := func(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
 	now := time.Now()
 	later := now.AddDate(1, 0, 0)
+	login, _, _ := strings.Cut(email, "@")
+	if err := store.CreateTeam("sample"); err != nil {
+		return fmt.Errorf("sample: %w", err)
+	}
+	if err := store.SetIdentity(db.Identity{Login: login, Email: email, SlackUserID: "U1000001", Timezone: "America/New_York"}, "sample", "sample", now); err != nil {
+		return fmt.Errorf("sample: %w", err)
+	}
 	if err := store.SavePerson(db.AuthPerson{Sub: "sample " + email, Email: email, ConfirmedAt: now}); err != nil {
 		return fmt.Errorf("sample: %w", err)
 	}

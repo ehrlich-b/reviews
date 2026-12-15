@@ -117,7 +117,8 @@ func serveCmd() {
 	}
 
 	cfg := server.Config{
-		AdminToken:       os.Getenv("ADMIN_TOKEN"),
+		AdminEmails:      splitList(os.Getenv("ADMIN_EMAILS")),
+		LinkKey:          os.Getenv("NAG_LINK_KEY"),
 		SlackClient:      slackClient,
 		Nag:              nagSettings,
 		NagThresholdDays: nagThresholdDays,
@@ -136,6 +137,9 @@ func serveCmd() {
 		ResultsAPIToken:  os.Getenv("RESULTS_API_TOKEN"),
 		SignIn: auth.Config{ClientID: os.Getenv("GOOGLE_CLIENT_ID"), ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 			Domain: os.Getenv("ALLOWED_EMAIL_DOMAIN"), PublicURL: os.Getenv("PUBLIC_URL"), Issuer: os.Getenv("GOOGLE_ISSUER")},
+	}
+	if os.Getenv("ADMIN_TOKEN") != "" {
+		log.Printf("ADMIN_TOKEN is no longer used: admins sign in with Google, and ADMIN_EMAILS says who they are")
 	}
 	if os.Getenv("RESULTS_KICK_TOKEN") != "" {
 		log.Printf("RESULTS_KICK_TOKEN is no longer used: people kick reviews by signing in")

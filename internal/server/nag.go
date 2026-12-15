@@ -1078,7 +1078,7 @@ func nagModeLabel(s *Server) string {
 func (s *Server) nagLinks() nag.Links { return s.nagLinksAt(time.Now()) }
 
 func (s *Server) nagLinksAt(now time.Time) nag.Links {
-	return nag.Links{BaseURL: s.publicURL, Secret: s.adminToken, Now: now}
+	return nag.Links{BaseURL: s.publicURL, Secret: s.linkKey, Now: now}
 }
 
 var muteFor = map[string]time.Duration{"1d": 24 * time.Hour, "1w": 7 * 24 * time.Hour}

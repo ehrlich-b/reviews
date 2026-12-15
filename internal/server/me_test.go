@@ -20,7 +20,7 @@ func meServer(t *testing.T) *Server {
 	t.Helper()
 	s, _ := bootedServer(t, liveSettings())
 	requestBob(t, s)
-	s.adminToken, s.publicURL = "secret", "https://reviews.example.com"
+	s.linkKey, s.publicURL = "secret", "https://reviews.example.com"
 	s.mux = http.NewServeMux()
 	s.routes()
 	s.tmpl = template.Must(template.New("").ParseFS(templatesFS, "templates/me.html"))
@@ -95,10 +95,10 @@ func TestMePageSignedAndReadOnly(t *testing.T) {
 // The admin can get anyone's signed link, and with an admin session an unsigned /me is a read-only view.
 func TestAdminMeLink(t *testing.T) {
 	s := meServer(t)
+	admin := adminCookie(t, s)
 	if rr := get(s, "/admin/me-link?user=bob", nil); rr.Code != 401 {
 		t.Fatalf("without a session: %d", rr.Code)
 	}
-	admin := &http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))}
 	rr := get(s, "/admin/me-link?user=bob", admin)
 	u, err := url.Parse(strings.TrimSpace(rr.Body.String()))
 	if rr.Code != 200 || err != nil || u.Path != "/me" || u.Query().Get("user") != "bob" {
@@ -200,7 +200,7 @@ func TestLiveDMEndsWithMeLink(t *testing.T) {
 	s, _ := bootedServer(t, liveSettings())
 	requestBob(t, s)
 	ts := &textSlack{}
-	s.dm, s.adminToken, s.publicURL = ts, "secret", "https://reviews.example.com"
+	s.dm, s.linkKey, s.publicURL = ts, "secret", "https://reviews.example.com"
 	s.fullSyncOK = tuesday2pm
 	s.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
 	afternoon(s)

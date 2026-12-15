@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -678,4 +679,48 @@ func TestOff(t *testing.T) {
 			t.Errorf("%+v is on", c)
 		}
 	}
+}
+
+// Google's yes isn't enough: the site says who may come in, at the sign-in, on every request and at every refresh.
+func TestTheSitesWordCountsAtOnce(t *testing.T) {
+	s := newSite(t)
+	in, fail := map[string]bool{"alice@example.com": true}, error(nil)
+	s.config.Allowed = func(email string) (bool, error) { return in[email], fail }
+	s.restart()
+	if code, _, body := s.signIn(loginPath+"?next=/api/sets", "bob"); code != 403 || !strings.Contains(body, "bob@example.com") {
+		t.Errorf("bob: %d %s", code, body)
+	}
+	if _, err := s.auth.Session(s.request()); err == nil {
+		t.Error("bob has a session")
+	}
+	s.newBrowser()
+	for _, account := range []string{"outsider", "private"} { // not of the domain: the admins never hear of them
+		s.signIn(loginPath+"?next=/api/sets", account)
+		s.newBrowser()
+	}
+	if asked, err := s.store.SignInRequests(); err != nil || len(asked) != 1 || asked[0].Email != "bob@example.com" {
+		t.Errorf("waiting: %v %v", asked, err)
+	}
+
+	client, tokens := s.tokens("alice")
+	if s.who(tokens) != "alice@example.com" {
+		t.Fatal("alice is out")
+	}
+	// A database that can't answer says neither yes nor no, and ends nothing.
+	fail = errors.New("busy")
+	r := s.request()
+	r.Header.Set("Authorization", "Bearer "+tokens["access_token"].(string))
+	if _, err := s.auth.Bearer(r); err == nil || errors.Is(err, ErrNobody) {
+		t.Errorf("a token nobody could check: %v", err)
+	}
+	s.refresh(client, tokens, 503)
+	fail = nil
+	if s.who(tokens) != "alice@example.com" {
+		t.Error("a failed check ended the sign-in")
+	}
+	in["alice@example.com"] = false
+	if s.who(tokens) != "" {
+		t.Error("the access token outlives the site's yes")
+	}
+	s.refresh(client, tokens, 400)
 }

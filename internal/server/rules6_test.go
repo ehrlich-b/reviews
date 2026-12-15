@@ -251,7 +251,7 @@ func TestOlderThan30Days(t *testing.T) {
 	st = liveSettings()
 	s2, _ := bootedServer(t, st)
 	ts2 := &textSlack{}
-	s2.dm, s2.adminToken, s2.publicURL = ts2, "secret", "https://reviews.example.com"
+	s2.dm, s2.linkKey, s2.publicURL = ts2, "secret", "https://reviews.example.com"
 	s2.fullSyncOK = tuesday2pm
 	s2.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
 	afternoon(s2)
@@ -272,7 +272,7 @@ func TestMeIsLabelsAndValues(t *testing.T) {
 	st.Mode = nag.Shadow
 	s, _ := bootedServer(t, st)
 	requestBob(t, s)
-	s.adminToken, s.publicURL = "secret", "https://reviews.example.com"
+	s.linkKey, s.publicURL = "secret", "https://reviews.example.com"
 	s.mux = http.NewServeMux()
 	s.routes()
 	s.tmpl = template.Must(template.New("").ParseFS(templatesFS, "templates/me.html"))
@@ -302,7 +302,7 @@ func TestMeIsLabelsAndValues(t *testing.T) {
 func TestAck(t *testing.T) {
 	s, _ := bootedServer(t, liveSettings())
 	requestBob(t, s)
-	s.adminToken, s.publicURL = "secret", "https://reviews.example.com"
+	s.linkKey, s.publicURL = "secret", "https://reviews.example.com"
 	s.mux = http.NewServeMux()
 	s.routes()
 	s.tmpl = template.Must(template.New("").ParseFS(templatesFS, "templates/me.html"))

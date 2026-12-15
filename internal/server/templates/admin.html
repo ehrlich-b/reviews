@@ -57,7 +57,7 @@
         }
         .member-tag .remove:hover { color: var(--red); }
         .inline-form { display: flex; gap: 4px; align-items: center; }
-        input[type="text"], select {
+        input[type="text"], input[type="email"], select {
             font-size: 12px; padding: 4px 8px; border-radius: 4px;
             border: 1px solid var(--border); background: var(--bg-card); color: var(--text); width: 160px;
         }
@@ -73,8 +73,9 @@
         table { width: 100%; border-collapse: collapse; }
         th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
         td { font-size: 13px; padding: 5px 8px; border-bottom: 1px solid var(--border-subtle); }
-        .login-box { max-width: 300px; margin: 100px auto; text-align: center; }
-        .login-box input { width: 100%; margin-bottom: 8px; }
+        .person-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .person-form input { width: 190px; }
+        .no { color: var(--red); }
         .status { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
         .status.error { color: var(--red); }
         .status.success { color: var(--green); }
@@ -83,33 +84,9 @@
 <body>
     <div class="header">
         <h1>reviews admin</h1>
-        <a href="/">back to dashboard</a>
+        <span style="font-size:13px;color:var(--text-muted)">{{.Email}} &middot; <a href="/">dashboard</a></span>
     </div>
 
-    {{if not .Authed}}
-    <main>
-        <div class="login-box">
-            <h2 style="margin-bottom:12px; font-size:16px">Admin Login</h2>
-            <input type="password" id="token-input" placeholder="Admin token" onkeydown="if(event.key==='Enter')loginAdmin()">
-            <button class="btn btn-primary" onclick="loginAdmin()" style="width:100%">Login</button>
-            <div class="status error" id="login-error" style="display:none">Invalid token</div>
-        </div>
-    </main>
-    <script>
-    function loginAdmin(){
-        var token = document.getElementById('token-input').value.trim();
-        if(!token) return;
-        fetch('/api/admin/login', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({token: token})
-        }).then(function(r){
-            if(r.ok){ location.href = '/admin'; }
-            else { document.getElementById('login-error').style.display = ''; }
-        });
-    }
-    </script>
-    {{else}}
     <main>
         <section class="section">
             <h2 class="section-header">Nag</h2>
@@ -129,6 +106,31 @@
         </section>
 
         <section class="section">
+            <h2 class="section-header">Add or change a person</h2>
+            <p class="status" style="margin-bottom:8px">Being on a team lets a person sign in with that email, read reviews and ask for them. All three are required.</p>
+            <form class="person-form" id="person" onsubmit="savePerson(event)">
+                <input type="text" id="p-login" placeholder="GitHub login" list="logins" autocomplete="off" required>
+                <input type="text" id="p-slack" placeholder="Slack name" list="slack-users" autocomplete="off" required>
+                <input type="email" id="p-email" placeholder="Email" autocomplete="off" required>
+                <select id="p-tz" title="Time zone"></select>
+                <select id="p-team" title="Team">
+                    <option value="">no team change</option>
+                    {{range .Teams}}<option value="{{.}}">{{.}}</option>{{end}}
+                </select>
+                <button class="btn btn-primary">Save</button>
+            </form>
+            <div class="status" id="p-status"></div>
+            <datalist id="logins"></datalist>
+            <datalist id="slack-users"></datalist>
+            <datalist id="complete"></datalist>
+        </section>
+
+        <section class="section" id="waiting" style="display:none">
+            <h2 class="section-header">Signed in with Google, not on a team</h2>
+            <table><tbody id="waiting-body"></tbody></table>
+        </section>
+
+        <section class="section">
             <h2 class="section-header">Teams</h2>
             <div id="teams-container">
             {{range .Teams}}
@@ -144,10 +146,7 @@
                     {{end}}
                     </div>
                     <div class="inline-form">
-                        <div style="position:relative">
-                            <input type="text" placeholder="Search GitHub user..." autocomplete="off" id="add-member-{{.}}" oninput="filterMemberDropdown('{{.}}')" onfocus="filterMemberDropdown('{{.}}')">
-                            <div id="mdd-{{.}}" class="member-dropdown" style="display:none;position:absolute;top:100%;left:0;width:200px;background:var(--bg-surface);border:1px solid var(--border);border-radius:4px;max-height:180px;overflow-y:auto;z-index:50;margin-top:2px"></div>
-                        </div>
+                        <input type="text" placeholder="GitHub login" list="complete" autocomplete="off" id="add-member-{{.}}">
                         <button class="btn" onclick="addMember('{{.}}')">Add Member</button>
                     </div>
                 </div>
@@ -164,7 +163,7 @@
             <h2 class="section-header">Authors with open PRs not in any team ({{len .Uncategorized}})</h2>
             <table>
                 <thead>
-                    <tr><th>GitHub User</th><th>Open PRs</th><th>Add to team</th></tr>
+                    <tr><th>GitHub login</th><th>Open PRs</th><th></th></tr>
                 </thead>
                 <tbody>
                 {{range .Uncategorized}}
@@ -172,11 +171,7 @@
                     <tr id="uncat-row-{{.Username}}">
                         <td>{{.Username}}</td>
                         <td>{{.PRCount}}</td>
-                        <td style="white-space:nowrap">
-                            <select id="uncat-team-{{.Username}}">
-                                {{range $.Teams}}<option value="{{.}}">{{.}}</option>{{end}}
-                            </select>
-                            <button class="btn btn-primary" onclick="addUncategorized('{{.Username}}')">Add</button>
+                        <td><button class="btn" onclick="fillPerson({login:'{{.Username}}'})">Add</button>
                         </td>
                     </tr>
                 {{end}}
@@ -186,16 +181,10 @@
         {{end}}
 
         <section class="section">
-            <h2 class="section-header">Slack Mappings</h2>
-            <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
-                <input type="text" id="new-gh-user" placeholder="Add GitHub username..." style="width:240px">
-                <button class="btn btn-primary" onclick="addGithubUser()">Add Row</button>
-            </div>
+            <h2 class="section-header">People</h2>
             <table>
-                <thead>
-                    <tr><th>GitHub User</th><th>Slack User</th><th>Timezone</th><th></th></tr>
-                </thead>
-                <tbody id="slack-body"></tbody>
+                <thead><tr><th>GitHub login</th><th>Slack</th><th>Email</th><th>Teams</th><th></th></tr></thead>
+                <tbody id="people-body"></tbody>
             </table>
         </section>
     </main>
@@ -206,236 +195,109 @@
             if(body) opts.body = JSON.stringify(body);
             return fetch(url, opts);
         }
-        function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+        function el(id){ return document.getElementById(id); }
+        function say(text, ok){
+            el('p-status').textContent = text;
+            el('p-status').className = 'status ' + (ok ? 'success' : 'error');
+        }
+        // done reloads the page, or says why the server refused.
+        function done(r){
+            if(r.ok){ location.reload(); return; }
+            r.text().then(function(t){ say(t.trim() || 'That did not work (' + r.status + ')'); el('p-status').scrollIntoView({block:'center'}); });
+        }
+        function cells(values){
+            var tr = document.createElement('tr');
+            values.forEach(function(v){
+                var td = document.createElement('td');
+                if(v instanceof Node) td.appendChild(v); else td.textContent = v;
+                tr.appendChild(td);
+            });
+            return tr;
+        }
+        function button(text, onclick, cls){
+            var b = document.createElement('button');
+            b.className = 'btn ' + (cls || ''); b.textContent = text; b.onclick = onclick;
+            return b;
+        }
+        function missing(text){
+            var i = document.createElement('span');
+            i.className = 'no'; i.textContent = text;
+            return i;
+        }
+        function options(id, values){
+            values.forEach(function(v){ var o = document.createElement('option'); o.value = v; el(id).appendChild(o); });
+        }
 
-        var allGithubUsers = [];
-        var allSlackUsers = [];
-        var existingMappings = {}; // github_username -> {SlackUserID, Timezone}
+        var slackByID = {}, idByName = {}, zones = {};
+        [['America/New_York','Eastern'],['America/Chicago','Central'],['America/Denver','Mountain'],['America/Los_Angeles','Pacific'],['UTC','UTC']]
+            .forEach(function(z){ addZone(z[0], z[1]); });
+        function addZone(v, label){
+            if(!v || zones[v]) return;
+            zones[v] = true;
+            var o = document.createElement('option'); o.value = v; o.textContent = label || v;
+            el('p-tz').appendChild(o);
+        }
+        function setZone(v){ addZone(v); el('p-tz').value = v || 'America/New_York'; }
+        function slackName(id){ return slackByID[id] ? slackByID[id].name : id; }
 
-        // Load everything then render
-        Promise.all([
-            fetch('/api/admin/github/users', {credentials:'same-origin'}).then(function(r){ return r.json(); }),
-            fetch('/api/admin/slack/users', {credentials:'same-origin'}).then(function(r){ return r.json(); }),
-            fetch('/api/admin/slack/mappings', {credentials:'same-origin'}).then(function(r){ return r.json(); })
-        ]).then(function(results){
-            allGithubUsers = results[0] || [];
-            allSlackUsers = results[1] || [];
-            (results[2] || []).forEach(function(m){ existingMappings[m.GithubUsername] = m; });
-            renderMappingsTable(allGithubUsers);
+        fetch('/api/admin/people', {credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(d){
+            d.slack.forEach(function(u){
+                if(idByName[u.name]) u.name += ' ' + u.id; // two people with one name
+                slackByID[u.id] = u; idByName[u.name] = u.id;
+            });
+            options('slack-users', d.slack.map(function(u){ return u.name; }));
+            var seen = {};
+            options('logins', d.people.map(function(p){ return p.login; }).concat(d.logins).filter(function(l){
+                var k = l.toLowerCase(); if(seen[k]) return false; return seen[k] = true;
+            }).sort());
+            options('complete', d.people.filter(function(p){ return p.email && p.slack_user_id; }).map(function(p){ return p.login; }));
+            d.waiting.forEach(function(q){
+                el('waiting').style.display = '';
+                var u = d.slack.filter(function(u){ return (u.email||'').toLowerCase() === q.email.toLowerCase(); })[0];
+                var p = u && d.people.filter(function(p){ return p.slack_user_id === u.id; })[0];
+                el('waiting-body').appendChild(cells([q.email, new Date(q.asked_at).toLocaleString(), button('Add', function(){
+                    fillPerson({login: p ? p.login : '', slack_user_id: u ? u.id : '', email: q.email, timezone: u ? u.timezone : ''});
+                })]));
+            });
+            d.people.forEach(function(p){
+                var act = document.createElement('span');
+                act.style.whiteSpace = 'nowrap';
+                act.appendChild(button(p.email && p.slack_user_id ? 'Change' : 'Complete', function(){ fillPerson(p); }));
+                if(!p.teams.length && !p.slack_fixed) act.appendChild(button('\u00d7', function(){
+                    if(confirm('Forget ' + p.login + '?')) api('DELETE', '/api/admin/person?login=' + encodeURIComponent(p.login)).then(done);
+                }, 'btn-danger'));
+                el('people-body').appendChild(cells([p.login, p.slack_user_id ? slackName(p.slack_user_id) : missing('none'),
+                    p.email || missing(p.teams.length ? "none: can't sign in" : 'none'), p.teams.join(', '), act]));
+            });
         });
 
-        window.addGithubUser = function(){
-            var input = document.getElementById('new-gh-user');
-            var name = input.value.trim();
-            if(!name) return;
-            if(allGithubUsers.indexOf(name) === -1){
-                allGithubUsers.push(name);
-                allGithubUsers.sort();
-            }
-            input.value = '';
-            renderMappingsTable(allGithubUsers);
-            var row = document.getElementById('row-'+name);
-            if(row){
-                row.scrollIntoView({block:'center'});
-                var slackInput = row.querySelector('input[data-gh]');
-                if(slackInput) slackInput.focus();
-            }
+        // fillPerson puts what is known about someone into the form, with the email and zone from their Slack profile.
+        window.fillPerson = function(p){
+            el('p-login').value = p.login || '';
+            el('p-slack').value = p.slack_user_id ? slackName(p.slack_user_id) : '';
+            el('p-email').value = p.email || '';
+            setZone(p.timezone);
+            fromSlack(p.slack_user_id, !p.timezone);
+            say('', true);
+            el('person').scrollIntoView({block:'center'});
+            (el('p-login').value ? el('p-slack').value ? el('p-email') : el('p-slack') : el('p-login')).focus();
         };
-
-        var TIMEZONES = [
-            {v:'America/New_York', l:'Eastern'},
-            {v:'America/Chicago', l:'Central'},
-            {v:'America/Denver', l:'Mountain'},
-            {v:'America/Los_Angeles', l:'Pacific'},
-            {v:'UTC', l:'UTC'}
-        ];
-
-        function renderMappingsTable(ghUsers){
-            var tbody = document.getElementById('slack-body');
-            tbody.innerHTML = '';
-            ghUsers.forEach(function(gh){
-                var m = existingMappings[gh];
-                var row = document.createElement('tr');
-                row.id = 'row-'+gh;
-
-                // GitHub user cell
-                var tdGh = document.createElement('td');
-                tdGh.textContent = gh;
-                row.appendChild(tdGh);
-
-                // Slack user cell — searchable input
-                var tdSlack = document.createElement('td');
-                var slackLabel = m ? slackLabelForID(m.SlackUserID) : '';
-                tdSlack.innerHTML =
-                    '<div style="position:relative">'+
-                    '<input type="text" data-gh="'+esc(gh)+'" placeholder="Search Slack user..." autocomplete="off"'+
-                    ' value="'+esc(slackLabel)+'" style="width:200px"'+
-                    ' oninput="filterRowDropdown(this)" onfocus="openRowDropdown(this)">'+
-                    '<input type="hidden" id="sid-'+esc(gh)+'" value="'+esc(m ? m.SlackUserID : '')+'">'+
-                    '<div id="dd-'+esc(gh)+'" style="display:none;position:absolute;top:100%;left:0;width:240px;background:var(--bg-surface);border:1px solid var(--border);border-radius:4px;max-height:180px;overflow-y:auto;z-index:50;margin-top:2px"></div>'+
-                    '</div>';
-                row.appendChild(tdSlack);
-
-                // Timezone cell
-                var tdTz = document.createElement('td');
-                var tzSel = document.createElement('select');
-                TIMEZONES.forEach(function(tz){
-                    var opt = document.createElement('option');
-                    opt.value = tz.v; opt.textContent = tz.l;
-                    if(m && m.Timezone === tz.v) opt.selected = true;
-                    tzSel.appendChild(opt);
-                });
-                tzSel.id = 'tz-'+gh;
-                tdTz.appendChild(tzSel);
-                row.appendChild(tdTz);
-
-                // Timezone change triggers dirty check
-                tzSel.onchange = function(){ checkDirty(gh); };
-
-                // Actions cell
-                var tdAct = document.createElement('td');
-                tdAct.style.whiteSpace = 'nowrap';
-                var saveBtn = document.createElement('button');
-                saveBtn.className = 'btn btn-primary';
-                saveBtn.textContent = 'Save Mapping';
-                saveBtn.style.display = 'none';
-                saveBtn.onclick = function(){ saveMapping(gh); };
-                tdAct.appendChild(saveBtn);
-                if(m){
-                    var clearBtn = document.createElement('button');
-                    clearBtn.className = 'btn btn-danger';
-                    clearBtn.textContent = '\u00d7';
-                    clearBtn.title = 'Clear mapping';
-                    clearBtn.style.marginLeft = '4px';
-                    clearBtn.onclick = function(){ clearMapping(gh); };
-                    tdAct.appendChild(clearBtn);
-                }
-                row.appendChild(tdAct);
-
-                tbody.appendChild(row);
-            });
+        function fromSlack(id, zone){
+            var u = slackByID[id];
+            if(!u) return;
+            if(!el('p-email').value) el('p-email').value = u.email || '';
+            if(zone && u.timezone) setZone(u.timezone);
         }
-
-        function slackLabelForID(id){
-            for(var i=0; i<allSlackUsers.length; i++){
-                if(allSlackUsers[i].ID === id) return allSlackUsers[i].DisplayName || allSlackUsers[i].RealName;
-            }
-            return id;
+        function slackID(){
+            var v = el('p-slack').value.trim();
+            return idByName[v] || v;
         }
-
-        window.openRowDropdown = function(input){
-            renderRowDropdown(input, input.value);
-            document.getElementById('dd-'+input.dataset.gh).style.display = '';
+        el('p-slack').onchange = function(){ fromSlack(slackID(), true); };
+        window.savePerson = function(e){
+            e.preventDefault();
+            api('POST', '/api/admin/person', {login: el('p-login').value.trim(), slack_user_id: slackID(), email: el('p-email').value.trim(),
+                timezone: el('p-tz').value, team: el('p-team').value}).then(done);
         };
-        window.filterRowDropdown = function(input){
-            document.getElementById('sid-'+input.dataset.gh).value = '';
-            checkDirty(input.dataset.gh);
-            renderRowDropdown(input, input.value);
-            document.getElementById('dd-'+input.dataset.gh).style.display = '';
-        };
-
-        function checkDirty(gh){
-            var sid = document.getElementById('sid-'+gh).value;
-            var tz = document.getElementById('tz-'+gh).value;
-            var m = existingMappings[gh];
-            var dirty = sid !== (m ? m.SlackUserID : '') || tz !== (m ? m.Timezone : 'America/New_York');
-            var btn = document.querySelector('#row-'+CSS.escape(gh)+' .btn-primary');
-            if(btn) btn.style.display = dirty ? '' : 'none';
-        }
-        function renderRowDropdown(input, q){
-            var gh = input.dataset.gh;
-            var dd = document.getElementById('dd-'+gh);
-            var filtered = q
-                ? allSlackUsers.filter(function(u){
-                    return (u.DisplayName||'').toLowerCase().includes(q.toLowerCase()) ||
-                           (u.RealName||'').toLowerCase().includes(q.toLowerCase());
-                  })
-                : allSlackUsers;
-            dd.innerHTML = '';
-            filtered.slice(0,50).forEach(function(u){
-                var label = u.DisplayName || u.RealName;
-                var div = document.createElement('div');
-                div.style.cssText = 'padding:4px 8px;cursor:pointer;font-size:12px;';
-                div.textContent = label + (u.RealName && u.RealName !== label ? ' ('+u.RealName+')' : '');
-                div.onmouseover = function(){ this.style.background='var(--bg-hover)'; };
-                div.onmouseout = function(){ this.style.background=''; };
-                div.onmousedown = function(e){
-                    e.preventDefault();
-                    input.value = label;
-                    document.getElementById('sid-'+gh).value = u.ID;
-                    dd.style.display = 'none';
-                    checkDirty(gh);
-                };
-                dd.appendChild(div);
-            });
-        }
-        document.addEventListener('click', function(e){
-            if(!e.target.closest('[data-gh]') && !e.target.closest('[id^="dd-"]'))
-                document.querySelectorAll('[id^="dd-"]').forEach(function(d){ d.style.display='none'; });
-        });
-
-        window.saveMapping = function(gh){
-            var sid = document.getElementById('sid-'+gh).value.trim();
-            var tz = document.getElementById('tz-'+gh).value;
-            if(!sid) return;
-            api('POST','/api/admin/slack',{github_username:gh,slack_user_id:sid,timezone:tz})
-                .then(function(r){
-                    if(r.ok){
-                        existingMappings[gh] = {GithubUsername: gh, SlackUserID: sid, Timezone: tz};
-                        var btn = document.querySelector('#row-'+CSS.escape(gh)+' .btn-primary');
-                        btn.textContent = 'Saved!';
-                        setTimeout(function(){
-                            btn.textContent = 'Save Mapping';
-                            btn.style.display = 'none';
-                        }, 1500);
-                    }
-                });
-        };
-
-        window.clearMapping = function(gh){
-            api('DELETE','/api/admin/slack?user='+encodeURIComponent(gh))
-                .then(function(r){
-                    if(r.ok){
-                        delete existingMappings[gh];
-                        // Re-render the row: clear inputs, remove X button
-                        var input = document.querySelector('#row-'+CSS.escape(gh)+' [data-gh]');
-                        if(input) input.value = '';
-                        document.getElementById('sid-'+gh).value = '';
-                        var xBtn = document.querySelector('#row-'+CSS.escape(gh)+' .btn-danger');
-                        if(xBtn) xBtn.remove();
-                        checkDirty(gh);
-                    }
-                });
-        };
-
-        // Team member searchable dropdown
-        window.filterMemberDropdown = function(team){
-            var input = document.getElementById('add-member-'+team);
-            var dd = document.getElementById('mdd-'+team);
-            var q = input.value.toLowerCase();
-            var filtered = q
-                ? allGithubUsers.filter(function(u){ return u.toLowerCase().includes(q); })
-                : allGithubUsers;
-            dd.innerHTML = '';
-            filtered.slice(0,30).forEach(function(u){
-                var div = document.createElement('div');
-                div.style.cssText = 'padding:4px 8px;cursor:pointer;font-size:12px;';
-                div.textContent = u;
-                div.onmouseover = function(){ this.style.background='var(--bg-hover)'; };
-                div.onmouseout = function(){ this.style.background=''; };
-                div.onmousedown = function(e){
-                    e.preventDefault();
-                    input.value = u;
-                    dd.style.display = 'none';
-                };
-                dd.appendChild(div);
-            });
-            dd.style.display = filtered.length ? '' : 'none';
-        };
-        document.addEventListener('click', function(e){
-            if(!e.target.closest('.member-dropdown') && !e.target.matches('[id^="add-member-"]'))
-                document.querySelectorAll('.member-dropdown').forEach(function(d){ d.style.display='none'; });
-        });
 
         window.createTeam = function(){
             var name = document.getElementById('new-team-name').value.trim();
@@ -450,19 +312,16 @@
             var input = document.getElementById('add-member-'+team);
             var user = input.value.trim();
             if(!user) return;
-            api('POST','/api/admin/team/member',{team:team,username:user}).then(function(){ location.reload(); });
+            api('POST','/api/admin/team/member',{team:team,username:user}).then(function(r){
+                if(r.status === 409) fillPerson({login:user});
+                done(r);
+            });
         };
         window.removeMember = function(team, user){
             api('DELETE','/api/admin/team/member?team='+encodeURIComponent(team)+'&user='+encodeURIComponent(user)).then(function(){ location.reload(); });
         };
-        window.addUncategorized = function(user){
-            var sel = document.getElementById('uncat-team-'+user);
-            if(!sel || !sel.value) return;
-            api('POST','/api/admin/team/member',{team:sel.value,username:user}).then(function(){ location.reload(); });
-        };
     })();
     </script>
-    {{end}}
 </body>
 </html>
 {{end}}

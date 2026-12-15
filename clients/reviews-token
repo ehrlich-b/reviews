@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Print an access token for a reviews service, signing in through the browser when that is needed.
+
+    curl -H "Authorization: Bearer $(reviews-token)" "$REVIEWS_URL/api/sets"
+
+    reviews-token              print a token that works for at least a minute
+    reviews-token --no-login   the same, but exit 3 when a person has to sign in (for cron and the like)
+    reviews-token --logout     end this computer's sign-in
+
+REVIEWS_URL is the service, like https://reviews.example.com. Only the token goes to stdout. The service's refresh token is
+kept in ~/.config/reviews-token, readable by you alone, and scripts that run at the same time share it. One file, Python 3.9
+or later, no packages: copy it where you need it.
+"""
+import argparse
+import base64
+import fcntl
+import hashlib
+import html
+import http.server
+import json
+import os
+import queue
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SPARE = 60  # seconds a printed token still has, at least
+SIGN_IN_WAIT = 300
+NEEDS_LOGIN = 3
+# The port is added at each sign-in: the service takes any port on this address.
+CALLBACK = ("http://127.0.0.1", "/callback")
+
+
+class Refused(Exception):
+    """The service said no: the sign-in is over, or never was."""
+
+
+def say(text):
+    print(text, file=sys.stderr, flush=True)
+
+
+def stop(text, code=1):
+    say(f"reviews-token: {text}")
+    sys.exit(code)
+
+
+def base_url():
+    raw = os.environ.get("REVIEWS_URL", "").strip().rstrip("/")
+    u = urllib.parse.urlsplit(raw)
+    local = u.hostname in ("localhost", "127.0.0.1", "::1")
+    if not u.hostname or u.path or u.query or not (u.scheme == "https" or (u.scheme == "http" and local)):
+        stop("set REVIEWS_URL to the service, like https://reviews.example.com")
+    return raw
+
+
+def post(url, body, kind):
+    """The service's JSON answer. Refused when it turned the request down; anything else that fails stops the program."""
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": kind, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        try:
+            said = json.loads(e.read())
+            why = said.get("error_description") or said.get("error")
+        except (ValueError, AttributeError):
+            why = None
+        if e.code in (400, 401) and why:
+            raise Refused(why)
+        stop(f"{url} answered {e.code}{': ' + why if why else ''}")
+    except OSError as e:
+        stop(f"can't reach {url}: {getattr(e, 'reason', e)} (is the VPN on?)")
+    try:
+        return json.loads(raw) if raw else {}
+    except ValueError:
+        stop(f"{url} didn't answer with JSON: its sign-in may be off")
+
+
+def form(url, **fields):
+    return post(url, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded")
+
+
+class State:
+    """What is kept between runs. Whoever holds it has the lock, so two scripts never refresh or sign in at once."""
+
+    def __init__(self, base):
+        root = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+        self.dir = os.path.join(root, "reviews-token")
+        os.makedirs(self.dir, mode=0o700, exist_ok=True)
+        self.path = os.path.join(self.dir, urllib.parse.quote(urllib.parse.urlsplit(base).netloc, safe="") + ".json")
+        self.lock = os.open(self.path + ".lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        try:
+            with open(self.path) as f:
+                self.data = json.load(f)
+        except (FileNotFoundError, ValueError):
+            self.data = {}
+        if not isinstance(self.data, dict):
+            self.data = {}
+
+    def save(self, **new):
+        self.data = {k: v for k, v in {**self.data, **new}.items() if v is not None}
+        fd, tmp = tempfile.mkstemp(dir=self.dir)  # mode 0600
+        with os.fdopen(fd, "w") as f:
+            json.dump(self.data, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.path)
+
+    def keep(self, answer):
+        try:
+            self.save(access=answer["access_token"], refresh=answer["refresh_token"], expires=time.time() + answer["expires_in"])
+        except (KeyError, TypeError):
+            stop("the service's answer had no tokens in it")
+
+
+def open_browser(url):
+    if sys.platform == "darwin":
+        cmd = "open"
+    elif os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        cmd = "xdg-open"
+    else:
+        return
+    if shutil.which(cmd):
+        # Its output must not end up in the token's place.
+        subprocess.Popen([cmd, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def listen(answers, state):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = 10
+
+        def do_GET(self):
+            got = answer_in(self.path, state)
+            if got is None:
+                self.send_error(404)
+                return
+            text = "You're signed in. You can close this page." if "code" in got else "Not signed in: " + got["error"]
+            body = f"<!doctype html><meta charset=utf-8><title>reviews-token</title><p>{html.escape(text)}".encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            self.wfile.flush()
+            answers.put(got)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def answer_in(address, state):
+    """The service's answer in the address it sent the browser to, None when the address isn't this sign-in's."""
+    u = urllib.parse.urlsplit(address.strip())
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+    if u.path != CALLBACK[1] or not secrets.compare_digest(q.get("state", "").encode(), state.encode()):
+        return None
+    if q.get("code"):
+        return {"code": q["code"]}
+    return {"error": q.get("error_description") or q.get("error") or "the answer had no code"}
+
+
+def read_pasted(answers, state):
+    """On another computer the browser can't reach this one, so a person can paste the address it ended on."""
+    while True:
+        line = b""
+        while not line.endswith(b"\n"):
+            b = os.read(0, 4096)
+            if not b:
+                return
+            line += b
+        got = answer_in(line.decode(errors="replace"), state)
+        if got:
+            answers.put(got)
+            return
+        say("That isn't this sign-in's address. Paste the whole address the browser ended on.")
+
+
+def person_at_terminal():
+    try:
+        return os.isatty(0) and os.tcgetpgrp(0) == os.getpgrp()
+    except OSError:
+        return False
+
+
+def sign_in(base, state):
+    client = post(base + "/oauth/register", json.dumps(
+        {"client_name": "reviews-token on " + os.uname().nodename.split(".")[0], "redirect_uris": ["".join(CALLBACK)]}).encode(),
+        "application/json").get("client_id")
+    if not client:
+        stop("the service didn't register this program")
+    verifier, nonce = secrets.token_urlsafe(48), secrets.token_urlsafe(24)
+    answers = queue.Queue()
+    server = listen(answers, nonce)
+    redirect = f"{CALLBACK[0]}:{server.server_address[1]}{CALLBACK[1]}"
+    url = base + "/oauth/authorize?" + urllib.parse.urlencode({
+        "response_type": "code", "client_id": client, "redirect_uri": redirect, "state": nonce, "code_challenge_method": "S256",
+        "code_challenge": base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()})
+    say(f"Sign in to {base} in your browser. If it didn't open, go to:\n\n{url}\n")
+    if person_at_terminal():
+        say("Is the browser on another computer? Then paste the address it ends on (127.0.0.1...) here.")
+        threading.Thread(target=read_pasted, args=(answers, nonce), daemon=True).start()
+    open_browser(url)
+    try:
+        got = answers.get(timeout=SIGN_IN_WAIT)
+    except queue.Empty:
+        stop(f"nobody signed in within {SIGN_IN_WAIT // 60} minutes", NEEDS_LOGIN)
+    if "code" not in got:
+        stop(f"not signed in: {got['error']}", NEEDS_LOGIN)
+    try:
+        answer = form(base + "/oauth/token", grant_type="authorization_code", code=got["code"], redirect_uri=redirect,
+                      client_id=client, code_verifier=verifier)
+    except Refused as e:
+        stop(f"not signed in: {e}", NEEDS_LOGIN)
+    state.save(client=client)
+    state.keep(answer)
+
+
+def main():
+    p = argparse.ArgumentParser(prog="reviews-token", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--no-login", action="store_true", help="exit 3 instead of opening a browser")
+    p.add_argument("--logout", action="store_true", help="end this computer's sign-in")
+    args = p.parse_args()
+    base = base_url()
+    state = State(base)
+    have = state.data
+
+    if args.logout:
+        if have.get("refresh"):
+            form(base + "/oauth/revoke", token=have["refresh"], client_id=have.get("client", ""))
+        state.save(access=None, refresh=None, expires=None)
+        return
+
+    if not have.get("access") or have.get("expires", 0) - time.time() < SPARE:
+        try:
+            if not have.get("refresh"):
+                raise Refused("nobody has signed in on this computer")
+            # A refresh token works once. The new one is stored before anything is printed.
+            state.keep(form(base + "/oauth/token", grant_type="refresh_token", refresh_token=have["refresh"],
+                            client_id=have.get("client", "")))
+        except Refused as e:
+            if args.no_login:
+                stop(f"{e}. Run reviews-token without --no-login to sign in.", NEEDS_LOGIN)
+            sign_in(base, state)
+    print(state.data["access"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)

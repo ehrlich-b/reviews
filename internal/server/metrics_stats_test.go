@@ -34,8 +34,9 @@ func TestStatsSeriesAndAdminPages(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{store: store, adminToken: "secret", mux: http.NewServeMux()}
+	s := &Server{store: store, linkKey: "secret", mux: http.NewServeMux()}
 	s.routes()
+	adminCookie(t, s) // turns the sign-in on
 
 	rr := httptest.NewRecorder()
 	s.ServeHTTP(rr, httptest.NewRequest("GET", "/metrics", nil))
@@ -76,7 +77,7 @@ func TestStatsSeriesAndAdminPages(t *testing.T) {
 			t.Errorf("%s without auth: %d", page, rr.Code)
 		}
 		req := httptest.NewRequest("GET", page, nil)
-		req.AddCookie(&http.Cookie{Name: "reviews_admin", Value: s.signAdminToken(time.Now().Add(time.Hour))})
+		asAdmin(t, s, req)
 		rr = httptest.NewRecorder()
 		s.ServeHTTP(rr, req)
 		if rr.Code != 200 || !strings.Contains(rr.Body.String(), want) {

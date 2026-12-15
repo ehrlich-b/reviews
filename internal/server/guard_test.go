@@ -103,7 +103,7 @@ func TestOpenTooLongLineIsNeutral(t *testing.T) {
 	st := liveSettings()
 	s2, _ := bootedServer(t, st)
 	ts := &textSlack{}
-	s2.dm, s2.adminToken, s2.publicURL = ts, "secret", "https://reviews.example.com"
+	s2.dm, s2.linkKey, s2.publicURL = ts, "secret", "https://reviews.example.com"
 	s2.fullSyncOK = tuesday2pm
 	s2.store.SetSyncState("acme/catalog", "2026-11-03T21:59:00Z")
 	afternoon(s2)

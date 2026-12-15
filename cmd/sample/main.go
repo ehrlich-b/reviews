@@ -62,6 +62,7 @@ func run(port int, dir, token, queue string) error {
 	}()
 	srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", port), Handler: server.New(store, nil, []string{"acme"}, server.Config{
 		ChunkResultsDir: filepath.Join(dir, "results"), RiskTiersPath: filepath.Join(dir, "tiers.json"), ResultsAPIToken: queue,
+		AdminEmails: []string{"alice@example.com"},
 		SignIn: auth.Config{ClientID: "sample", ClientSecret: "sample", Domain: "example.com",
 			PublicURL: fmt.Sprintf("http://localhost:%d", port), Issuer: google.URL}})}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

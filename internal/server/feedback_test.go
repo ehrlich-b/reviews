@@ -115,7 +115,7 @@ func scoutServerReviewed(t *testing.T, reviewed bool) *Server {
 		store.SetSyncState(r, "2026-11-16T20:31:00Z")
 	}
 	st := nag.Settings{Mode: nag.Live, AdminLogin: "elm-b", Allowlist: map[string]bool{"scout-dev": true, "stan-hale": true, "nico": true, "jules": true}, PublicURL: "https://reviews.example.com"}
-	s := &Server{store: store, nagSettings: st, nagThresholdDays: 7, policyRepos: policy, adminToken: "secret", publicURL: "https://reviews.example.com"}
+	s := &Server{store: store, nagSettings: st, nagThresholdDays: 7, policyRepos: policy, linkKey: "secret", publicURL: "https://reviews.example.com"}
 	s.mux = http.NewServeMux()
 	s.routes()
 	s.tmpl = template.Must(template.New("").ParseFS(templatesFS, "templates/me.html"))

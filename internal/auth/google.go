@@ -396,6 +396,21 @@ func (a *Auth) handleCallback(w http.ResponseWriter, r *http.Request) {
 		a.page(w, http.StatusForbidden, "This account can't sign in", "Use your "+a.domain+" Google account.")
 		return
 	}
+	in, err := a.letIn(who.Email)
+	if err != nil {
+		log.Printf("sign-in: %v", err)
+		a.page(w, http.StatusInternalServerError, "Something went wrong", "Try again in a minute.")
+		return
+	}
+	if !in {
+		log.Printf("sign-in: refused %.100q: not on a team", who.Email)
+		if err := a.store.AskToSignIn(strings.ToLower(who.Email), a.now()); err != nil {
+			log.Printf("sign-in: %v", err)
+		}
+		a.page(w, http.StatusForbidden, "You aren't on a team here yet", "You signed in as "+who.Email+
+			". The site's admins can see that you asked. Once one of them adds you to a team, start again from the app or page that sent you here.")
+		return
+	}
 	p := db.AuthPerson{Sub: who.Subject, Email: who.Email, ConfirmedAt: a.now()}
 	if answer.RefreshToken != "" {
 		p.GoogleToken = a.sealed("google "+p.Sub, []byte(answer.RefreshToken))
@@ -426,7 +441,7 @@ func (a *Auth) refuses(c claims) string {
 		return "the email address isn't verified"
 	case a.domain == "" || !strings.EqualFold(c.HostedDomain, a.domain):
 		return "the account isn't one of the allowed domain"
-	case !a.allowed(c.Email):
+	case !a.InDomain(c.Email):
 		return "the email address isn't in the allowed domain"
 	}
 	return ""
@@ -448,8 +463,10 @@ func (a *Auth) stillGood(ctx context.Context, p db.AuthPerson) error {
 
 // confirm does the asking: errRefused is a no, errUnavailable no answer. While Google can't be asked, its last yes stands for a day.
 func (a *Auth) confirm(ctx context.Context, p db.AuthPerson) error {
-	if !a.allowed(p.Email) {
-		return fmt.Errorf("%q is not in the allowed domain: %w", p.Email, errRefused)
+	if in, err := a.letIn(p.Email); err != nil {
+		return err
+	} else if !in {
+		return fmt.Errorf("%q may not come in here any more: %w", p.Email, errRefused)
 	}
 	fresh := a.now().Sub(p.ConfirmedAt) < confirmGrace
 	token, err := a.opened("google "+p.Sub, p.GoogleToken)
