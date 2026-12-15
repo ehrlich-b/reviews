@@ -182,7 +182,7 @@ func (a *Auth) readAsk(w http.ResponseWriter, r *http.Request, v url.Values) (as
 	q := ask{ClientID: v.Get("client_id"), Redirect: v.Get("redirect_uri"), Challenge: v.Get("code_challenge"), State: v.Get("state"), Resource: v.Get("resource")}
 	var known bool
 	if q.client, known = a.client(q.ClientID); !known || len(v["client_id"]) != 1 {
-		a.page(w, http.StatusBadRequest, "This app isn't registered here", "Remove this site from the app and add it again.")
+		a.page(w, http.StatusBadRequest, "This app isn't registered here", "Sign out of this site in the app, or remove it there and add it again, then sign in.")
 		return q, false
 	}
 	if len(v["redirect_uri"]) != 1 || !q.client.allows(q.Redirect) {
