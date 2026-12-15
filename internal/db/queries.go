@@ -32,6 +32,7 @@ type PullRequest struct {
 	SyncedAt             string
 	HeadSHA              *string
 	Facts                *string // JSON nag.Facts
+	HeadSeenAt           string  // when a sync first saw HeadSHA; "" when unknown. UpsertPR sets it from SyncedAt
 }
 
 type ReviewState struct {
@@ -47,8 +48,9 @@ func (s *Store) UpsertPR(pr *PullRequest) error {
 	_, err := s.db.Exec(`INSERT INTO pull_requests
 		(repo, number, title, author, author_avatar, url, draft, comment_count, created_at, updated_at,
 		 ticket_key, ci_status, review_status, triage_bucket, triage_reason,
-		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at, head_sha, facts)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 last_commit_at, last_review_activity_at, approvers, engaged_users, additions, deletions, synced_at, head_sha, facts,
+		 head_seen_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(repo, number) DO UPDATE SET
 			title=excluded.title, author=excluded.author, author_avatar=excluded.author_avatar,
 			url=excluded.url, draft=excluded.draft, comment_count=excluded.comment_count,
@@ -58,12 +60,14 @@ func (s *Store) UpsertPR(pr *PullRequest) error {
 			last_commit_at=excluded.last_commit_at, last_review_activity_at=excluded.last_review_activity_at,
 			approvers=excluded.approvers, engaged_users=excluded.engaged_users,
 			additions=excluded.additions, deletions=excluded.deletions,
-			synced_at=excluded.synced_at, head_sha=excluded.head_sha, facts=excluded.facts`,
+			synced_at=excluded.synced_at, head_sha=excluded.head_sha, facts=excluded.facts,
+			head_seen_at=CASE WHEN excluded.head_sha IS NOT pull_requests.head_sha THEN excluded.head_seen_at
+				ELSE pull_requests.head_seen_at END`,
 		pr.Repo, pr.Number, pr.Title, pr.Author, pr.AuthorAvatar, pr.URL,
 		pr.Draft, pr.CommentCount, pr.CreatedAt, pr.UpdatedAt,
 		pr.TicketKey, pr.CIStatus, pr.ReviewStatus, pr.TriageBucket, pr.TriageReason,
 		pr.LastCommitAt, pr.LastReviewActivityAt, pr.Approvers, pr.EngagedUsers,
-		pr.Additions, pr.Deletions, pr.SyncedAt, pr.HeadSHA, pr.Facts)
+		pr.Additions, pr.Deletions, pr.SyncedAt, pr.HeadSHA, pr.Facts, pr.SyncedAt)
 	if err != nil {
 		return fmt.Errorf("upsert PR: %w", err)
 	}
@@ -151,7 +155,7 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 	rows, err := s.db.Query(`SELECT id, repo, number, title, author, author_avatar, url, draft,
 		comment_count, created_at, updated_at, ticket_key, ci_status, review_status, triage_bucket,
 		triage_reason, last_commit_at, last_review_activity_at, approvers, engaged_users,
-		additions, deletions, synced_at, head_sha, facts
+		additions, deletions, synced_at, head_sha, facts, head_seen_at
 		FROM pull_requests ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list PRs: %w", err)
@@ -165,7 +169,7 @@ func (s *Store) ListPRs() ([]*PullRequest, error) {
 			&pr.AuthorAvatar, &pr.URL, &pr.Draft, &pr.CommentCount, &pr.CreatedAt, &pr.UpdatedAt,
 			&pr.TicketKey, &pr.CIStatus, &pr.ReviewStatus, &pr.TriageBucket,
 			&pr.TriageReason, &pr.LastCommitAt, &pr.LastReviewActivityAt,
-			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt, &pr.HeadSHA, &pr.Facts)
+			&pr.Approvers, &pr.EngagedUsers, &pr.Additions, &pr.Deletions, &pr.SyncedAt, &pr.HeadSHA, &pr.Facts, &pr.HeadSeenAt)
 		if err != nil {
 			return nil, fmt.Errorf("scan PR: %w", err)
 		}
@@ -366,8 +370,8 @@ func (s *Store) ListTeamMemberships() (map[string][]string, error) {
 
 type SlackMapping struct {
 	GithubUsername string
-	SlackUserID   string
-	Timezone      string
+	SlackUserID    string
+	Timezone       string
 }
 
 func (s *Store) SetSlackMapping(githubUsername, slackUserID, timezone string) error {
