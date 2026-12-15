@@ -54,6 +54,9 @@ type Server struct {
 	teams            *teamChannelState     // nil: NAG_TEAM_CHANNELS unset
 	chunkResults     string                // CHUNK_RESULTS_DIR; "" serves no chunks
 	resultsToken     string                // RESULTS_API_TOKEN; "" serves no sets and no reviews
+	kickToken        string                // RESULTS_KICK_TOKEN; "" takes no kicks
+	kicksPerDay      int                   // RESULTS_KICKS_PER_DAY
+	kickMu           gosync.Mutex          // one kick at a time, so two can't both be the last one allowed
 
 	syncMu           gosync.Mutex
 	lastSyncComplete time.Time
@@ -110,6 +113,11 @@ type Config struct {
 	ChunkResultsDir string
 	// ResultsAPIToken (RESULTS_API_TOKEN) is the bearer token of the set and review routes. Empty: they answer 404.
 	ResultsAPIToken string
+	// ResultsKickToken (RESULTS_KICK_TOKEN) is the bearer token of the kick routes, which start a paid review. It must
+	// not be the read token. Empty: they answer 404.
+	ResultsKickToken string
+	// KicksPerDay (RESULTS_KICKS_PER_DAY) is how often one set can be kicked in a UTC day. 0: three times.
+	KicksPerDay int
 }
 
 // readerInterval is how often the #reviews reader reads the channel.
@@ -176,6 +184,15 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		risk:             risk,
 		chunkResults:     cfg.ChunkResultsDir,
 		resultsToken:     strings.TrimSpace(cfg.ResultsAPIToken),
+		kickToken:        strings.TrimSpace(cfg.ResultsKickToken),
+		kicksPerDay:      cfg.KicksPerDay,
+	}
+	if s.kicksPerDay <= 0 {
+		s.kicksPerDay = 3
+	}
+	if s.kickToken != "" && s.kickToken == s.resultsToken {
+		log.Printf("RESULTS_KICK_TOKEN is the same as RESULTS_API_TOKEN, which would let every reader start reviews: no kicks are taken")
+		s.kickToken = ""
 	}
 	if cfg.PostedFile != "" || !cfg.PostedSince.IsZero() || cfg.ReviewsChannel != "" {
 		// A start date with no source is a gate with nothing in it: load fails and nothing is planned.
@@ -359,6 +376,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/sets", s.resultsAuth(s.handleSets))
 	s.mux.HandleFunc("GET /api/sets/{id}", s.resultsAuth(s.handleSetReview))
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/review", s.resultsAuth(s.handlePRReview))
+	s.mux.HandleFunc("POST /api/sets/{id}/kick", s.kickAuth(s.handleKickSet))
+	s.mux.HandleFunc("POST /api/prs/{owner}/{repo}/{number}/kick", s.kickAuth(s.handleKickPR))
 
 	// Admin routes
 	s.mux.HandleFunc("GET /admin", s.handleAdmin)

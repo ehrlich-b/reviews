@@ -34,6 +34,8 @@ type Document struct {
 	Findings []map[string]any `json:"findings"`
 	Chunks   []map[string]any `json:"chunks"`
 	Run      Run              `json:"run"`
+	// Next is what is to come; the server fills it in.
+	Next Next `json:"next"`
 
 	view view // the same, typed, for Markdown
 }

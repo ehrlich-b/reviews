@@ -22,13 +22,14 @@ func main() {
 	port := flag.Int("port", 8080, "HTTP port")
 	dir := flag.String("dir", "testdata/sample", "the sample: prs.json, tiers.json and results/")
 	token := flag.String("token", "sample-token", "the read token to ask for")
+	kick := flag.String("kick-token", "sample-kick-token", "the kick token to ask for")
 	flag.Parse()
-	if err := run(*port, *dir, *token); err != nil {
+	if err := run(*port, *dir, *token, *kick); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(port int, dir, token string) error {
+func run(port int, dir, token, kick string) error {
 	tmp, err := os.MkdirTemp("", "reviews-sample-")
 	if err != nil {
 		return err
@@ -43,7 +44,8 @@ func run(port int, dir, token string) error {
 		return err
 	}
 	srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", port), Handler: server.New(store, nil, []string{"acme"}, server.Config{
-		ChunkResultsDir: filepath.Join(dir, "results"), RiskTiersPath: filepath.Join(dir, "tiers.json"), ResultsAPIToken: token})}
+		ChunkResultsDir: filepath.Join(dir, "results"), RiskTiersPath: filepath.Join(dir, "tiers.json"), ResultsAPIToken: token,
+		ResultsKickToken: kick})}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go func() {

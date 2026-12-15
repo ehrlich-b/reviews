@@ -38,6 +38,16 @@ func (d *Document) Markdown() string {
 	} else if d.Stale {
 		p("- **Out of date:** the set is now at revision %s. The PRs marked out of date below have newer commits, or PRs joined or left the set.", *d.CurrentRevision)
 	}
+	if d.Next.State == Pending || d.Next.State == Running {
+		line := "- A newer review is " + d.Next.State
+		if d.Next.Reason != nil {
+			line += " (" + oneLine(*d.Next.Reason) + ")"
+		}
+		if d.Next.NotBefore != nil {
+			line += ", not before " + d.Next.NotBefore.UTC().Format("2006-01-02T15:04:05Z")
+		}
+		p("%s.", line)
+	}
 	for _, w := range d.Warnings {
 		p("- **Warning:** %s", oneLine(w))
 	}

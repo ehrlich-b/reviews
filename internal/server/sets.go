@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,9 +47,10 @@ func (s *Server) resultsAuth(next http.HandlerFunc) http.HandlerFunc {
 type queueSet struct {
 	sets.Set
 	Review results.Status `json:"review"`
+	Next   results.Next   `json:"next"`
 }
 
-// handleSets serves the queue: every open posted set, the newest post first.
+// handleSets serves the queue: every open posted set, the newest post first; with ?ticket= only those that hold the key.
 func (s *Server) handleSets(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	open, heads, err := s.currentSets(now)
@@ -62,19 +64,29 @@ func (s *Server) handleSets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer store.Close()
+	coming, err := s.upcoming(store, open, now)
+	if err != nil {
+		s.resultsError(w, "sets", err)
+		return
+	}
+	// A key asked for and left empty matches nothing: answering with every set would be taken for that ticket's.
+	byTicket, ticket := r.URL.Query().Has("ticket"), strings.TrimSpace(r.URL.Query().Get("ticket"))
 	out := struct {
 		SchemaVersion int        `json:"schema_version"`
 		GeneratedAt   time.Time  `json:"generated_at"`
 		Sets          []queueSet `json:"sets"`
 	}{1, now.UTC().Truncate(time.Second), make([]queueSet, 0, len(open))}
 	for _, set := range open {
-		st, err := store.Status(set.ID, results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads})
+		if byTicket && !slices.ContainsFunc(set.Tickets, func(t string) bool { return strings.EqualFold(t, ticket) }) {
+			continue
+		}
+		q, err := coming.state(store, set, heads)
 		if err != nil {
 			// Not "none": a scheduler would run the review again.
 			s.resultsError(w, "sets", err)
 			return
 		}
-		out.Sets = append(out.Sets, queueSet{set, st})
+		out.Sets = append(out.Sets, q)
 	}
 	writeResults(w, out)
 }
@@ -93,11 +105,11 @@ func (s *Server) handleSetReview(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, set := range open {
 		if set.ID == id {
-			s.serveReview(w, r, set, heads, nil)
+			s.serveReview(w, r, open, set, heads, nil)
 			return
 		}
 	}
-	s.serveReview(w, r, sets.Set{ID: id}, heads, nil)
+	s.serveReview(w, r, open, sets.Set{ID: id}, heads, nil)
 }
 
 // handlePRReview serves the review of the open set a PR is in, cut down to that PR. A PR in no open set (merged, closed or
@@ -115,15 +127,9 @@ func (s *Server) handlePRReview(w http.ResponseWriter, r *http.Request) {
 		s.resultsError(w, pr.Key(), err)
 		return
 	}
-	for _, set := range open {
-		for _, ms := range [][]sets.Member{set.Targets, set.Context} {
-			for _, m := range ms {
-				if m.Key() == pr.Key() {
-					s.serveReview(w, r, set, heads, &pr)
-					return
-				}
-			}
-		}
+	if set, ok := setHolding(open, pr.Key()); ok {
+		s.serveReview(w, r, open, set, heads, &pr)
+		return
 	}
 	store, err := results.Open(s.chunkResults)
 	if err != nil {
@@ -137,14 +143,14 @@ func (s *Server) handlePRReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id == "" {
-		noReview(w, "this PR is in no open set, and no stored review covers it", results.None)
+		noReview(w, "this PR is in no open set, and no stored review covers it", results.None, notOpen())
 		return
 	}
-	s.serveReview(w, r, sets.Set{ID: id}, heads, &pr)
+	s.serveReview(w, r, open, sets.Set{ID: id}, heads, &pr)
 }
 
-// serveReview writes set's stored review, for one PR when pr is set. A set with no Revision is not open.
-func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Set, heads map[string]string, pr *sets.Member) {
+// serveReview writes set's stored review, for one PR when pr is set. A set with no Revision is not open; open is all that are.
+func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, open []sets.Set, set sets.Set, heads map[string]string, pr *sets.Member) {
 	format := r.URL.Query().Get("format")
 	if format != "" && format != "json" && format != "md" {
 		jsonError(w, http.StatusBadRequest, "format is json or md")
@@ -156,8 +162,17 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Se
 		return
 	}
 	defer store.Close()
-	cur := results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads}
-	doc, err := store.Load(set.ID, cur)
+	coming, err := s.upcoming(store, open, s.now())
+	if err != nil {
+		s.resultsError(w, "set "+set.ID, err)
+		return
+	}
+	q, err := coming.state(store, set, heads)
+	if err != nil {
+		s.resultsError(w, "set "+set.ID, err)
+		return
+	}
+	doc, err := store.Load(set.ID, results.Current{Revision: set.Revision, Targets: set.Targets, Heads: heads})
 	why := "no stored review for this set"
 	if err == nil && pr != nil {
 		var ok bool
@@ -166,18 +181,14 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, set sets.Se
 		}
 	}
 	if errors.Is(err, results.ErrNoReview) {
-		st, err := store.Status(set.ID, cur)
-		if err != nil {
-			s.resultsError(w, "set "+set.ID, err)
-			return
-		}
-		noReview(w, why, st.Status)
+		noReview(w, why, q.Review.Status, q.Next)
 		return
 	}
 	if err != nil {
 		s.resultsError(w, "set "+set.ID, err)
 		return
 	}
+	doc.Next = q.Next
 	if format == "md" {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -272,12 +283,12 @@ func (s *Server) resultsError(w http.ResponseWriter, what string, err error) {
 	jsonError(w, http.StatusInternalServerError, "stored results are unreadable")
 }
 
-// noReview is the 404 of a set without a finished review; status is the queue's, so a reader knows whether to wait.
-func noReview(w http.ResponseWriter, msg, status string) {
+// noReview is the 404 of a set without a finished review; status and next are the queue's, so a reader knows whether to wait.
+func noReview(w http.ResponseWriter, msg, status string, next results.Next) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNotFound)
-	json.NewEncoder(w).Encode(map[string]string{"error": msg, "status": status})
+	json.NewEncoder(w).Encode(map[string]any{"error": msg, "status": status, "next": next})
 }
 
 func writeResults(w http.ResponseWriter, v any) {

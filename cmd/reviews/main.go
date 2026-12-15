@@ -133,6 +133,13 @@ func serveCmd() {
 		ReviewsChannel:   strings.TrimSpace(os.Getenv("NAG_REVIEWS_CHANNEL")),
 		ChunkResultsDir:  strings.TrimSpace(os.Getenv("CHUNK_RESULTS_DIR")),
 		ResultsAPIToken:  os.Getenv("RESULTS_API_TOKEN"),
+		ResultsKickToken: os.Getenv("RESULTS_KICK_TOKEN"),
+	}
+	if v := strings.TrimSpace(os.Getenv("RESULTS_KICKS_PER_DAY")); v != "" {
+		if cfg.KicksPerDay, err = strconv.Atoi(v); err != nil || cfg.KicksPerDay < 1 {
+			log.Printf("RESULTS_KICKS_PER_DAY=%q is not a number above 0; using the default", v)
+			cfg.KicksPerDay = 0
+		}
 	}
 	// Team channels: each read like #reviews, from its own start date; a PR posted there and not in
 	// #reviews is that team's rotation PR. A malformed list reads no team channel.
