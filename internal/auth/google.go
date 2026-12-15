@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/ehrlich-b/reviews/internal/db"
@@ -34,19 +33,16 @@ type google struct {
 	now                                func() time.Time
 	http                               *http.Client
 
-	mu      sync.Mutex
-	ends    endpoints
-	endsAt  time.Time
-	keys    map[string]*rsa.PublicKey
-	keysAt  time.Time
-	keysTTL time.Duration
+	ends cached[endpoints]
+	keys cached[keySet]
 }
 
 type endpoints struct {
-	Issuer string `json:"issuer"`
-	Auth   string `json:"authorization_endpoint"`
-	Token  string `json:"token_endpoint"`
-	Keys   string `json:"jwks_uri"`
+	Issuer   string `json:"issuer"`
+	Auth     string `json:"authorization_endpoint"`
+	Token    string `json:"token_endpoint"`
+	Keys     string `json:"jwks_uri"`
+	UserInfo string `json:"userinfo_endpoint"`
 }
 
 func newGoogle(issuer, id, secret, callback string, now func() time.Time) *google {
@@ -80,10 +76,14 @@ func (a *audience) UnmarshalJSON(raw []byte) error {
 	return json.Unmarshal(raw, (*[]string)(a))
 }
 
-func (g *google) get(ctx context.Context, u string, into any) (http.Header, error) {
+// get reads a JSON document, with an access token when there is one.
+func (g *google) get(ctx context.Context, u, access string, into any) (http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
+	}
+	if access != "" {
+		req.Header.Set("Authorization", "Bearer "+access)
 	}
 	res, err := g.http.Do(req)
 	if err != nil {
@@ -98,27 +98,27 @@ func (g *google) get(ctx context.Context, u string, into any) (http.Header, erro
 
 // endpoints reads the issuer's discovery document, once a day. When that fails the one from before stands.
 func (g *google) endpoints(ctx context.Context) (endpoints, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.ends.Token != "" && g.now().Sub(g.endsAt) < 24*time.Hour {
-		return g.ends, nil
-	}
-	var e endpoints
-	_, err := g.get(ctx, g.issuer+"/.well-known/openid-configuration", &e)
-	if err == nil && strings.TrimRight(e.Issuer, "/") != g.issuer {
-		err = fmt.Errorf("it names the issuer %q", e.Issuer)
-	}
-	if err == nil && (!secureURL(e.Auth) || !secureURL(e.Token) || !secureURL(e.Keys)) {
-		err = errors.New("an address in it is missing or not https")
-	}
-	if err != nil {
-		if g.ends.Token != "" {
-			return g.ends, nil
+	e, err := g.ends.get(ctx, g.now, func(_ endpoints, age time.Duration) bool { return age < 24*time.Hour }, func(ctx context.Context) (endpoints, error) {
+		var e endpoints
+		_, err := g.get(ctx, g.issuer+"/.well-known/openid-configuration", "", &e)
+		if err == nil && strings.TrimRight(e.Issuer, "/") != g.issuer {
+			err = fmt.Errorf("it names the issuer %q", e.Issuer)
 		}
+		if err == nil && (!secureURL(e.Auth) || !secureURL(e.Token) || !secureURL(e.Keys) || !secureURL(e.UserInfo)) {
+			err = errors.New("an address in it is missing or not https")
+		}
+		return e, err
+	})
+	if err != nil && e.Token == "" {
 		return e, fmt.Errorf("discovery: %w", err)
 	}
-	g.ends, g.endsAt = e, g.now()
 	return e, nil
+}
+
+// keySet is the provider's signing keys by id, and how long they may be kept.
+type keySet struct {
+	keys map[string]*rsa.PublicKey
+	ttl  time.Duration
 }
 
 // key is the signing key with that id. An id it doesn't know makes it read the keys again, at most once a minute.
@@ -127,15 +127,18 @@ func (g *google) key(ctx context.Context, id string) (*rsa.PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	age := g.now().Sub(g.keysAt)
-	if k := g.keys[id]; k != nil && age < g.keysTTL {
+	set, err := g.keys.get(ctx, g.now, func(s keySet, age time.Duration) bool { return age < time.Minute || (s.keys[id] != nil && age < s.ttl) },
+		func(ctx context.Context) (keySet, error) { return g.readKeys(ctx, e.Keys) })
+	if err != nil {
+		return nil, fmt.Errorf("signing keys: %w", err)
+	}
+	if k := set.keys[id]; k != nil {
 		return k, nil
 	}
-	if g.keys != nil && age >= 0 && age < time.Minute {
-		return nil, fmt.Errorf("no signing key %q", id)
-	}
+	return nil, fmt.Errorf("no signing key %q", id)
+}
+
+func (g *google) readKeys(ctx context.Context, from string) (keySet, error) {
 	var doc struct {
 		Keys []struct {
 			Kid string `json:"kid"`
@@ -146,9 +149,9 @@ func (g *google) key(ctx context.Context, id string) (*rsa.PublicKey, error) {
 			E   string `json:"e"`
 		} `json:"keys"`
 	}
-	header, err := g.get(ctx, e.Keys, &doc)
+	header, err := g.get(ctx, from, "", &doc)
 	if err != nil {
-		return nil, fmt.Errorf("signing keys: %w", err)
+		return keySet{}, err
 	}
 	keys := map[string]*rsa.PublicKey{}
 	for _, k := range doc.Keys {
@@ -165,11 +168,7 @@ func (g *google) key(ctx context.Context, id string) (*rsa.PublicKey, error) {
 			keys[k.Kid] = pub
 		}
 	}
-	g.keys, g.keysAt, g.keysTTL = keys, g.now(), maxAge(header)
-	if k := keys[id]; k != nil {
-		return k, nil
-	}
-	return nil, fmt.Errorf("no signing key %q", id)
+	return keySet{keys, maxAge(header)}, nil
 }
 
 // maxAge is how long the keys may be kept: what the answer says, between five minutes and a day.
@@ -236,6 +235,7 @@ func (g *google) verify(ctx context.Context, token string) (claims, error) {
 }
 
 type tokenAnswer struct {
+	AccessToken  string `json:"access_token"`
 	IDToken      string `json:"id_token"`
 	RefreshToken string `json:"refresh_token"`
 	Error        string `json:"error"`
@@ -270,6 +270,30 @@ func (g *google) token(ctx context.Context, form url.Values) (tokenAnswer, error
 		return out, fmt.Errorf("token endpoint: %s: %w", out.Error, errRefused)
 	}
 	return out, fmt.Errorf("token endpoint: %d %.100q", res.StatusCode, out.Error)
+}
+
+// again is who a refresh's answer is for. A repeated ID token may leave claims out, or be left out itself; the provider's
+// userinfo endpoint has what is missing.
+func (g *google) again(ctx context.Context, t tokenAnswer) (claims, error) {
+	var who claims
+	var err error
+	if t.IDToken != "" {
+		if who, err = g.verify(ctx, t.IDToken); err != nil || (who.Email != "" && who.EmailVerified != nil && who.HostedDomain != "") {
+			return who, err
+		}
+	}
+	e, err := g.endpoints(ctx)
+	if err != nil {
+		return who, err
+	}
+	var info claims
+	if _, err := g.get(ctx, e.UserInfo, t.AccessToken, &info); err != nil {
+		return who, err
+	}
+	if info.Subject == "" || (who.Subject != "" && who.Subject != info.Subject) {
+		return who, errors.New("userinfo: another account than the ID token's")
+	}
+	return info, nil
 }
 
 // signIn is the state of one browser's sign-in, kept in its cookie: the callback must come back to the same browser.
@@ -410,8 +434,19 @@ func (a *Auth) refuses(c claims) string {
 
 var errUnavailable = errors.New("Google can't be asked")
 
-// confirm asks Google whether an account is still good, before an app gets new tokens for it. errRefused ends the person's
-// sign-ins. While Google can't be asked, its last yes stands for a day.
+// stillGood asks Google whether an account is still good, and ends everything of the person when it isn't (errRefused).
+func (a *Auth) stillGood(ctx context.Context, p db.AuthPerson) error {
+	err := a.confirm(ctx, p)
+	if errors.Is(err, errRefused) {
+		log.Printf("sign-in: ended every sign-in of %q: %v", p.Email, err)
+		if err := a.store.RevokePerson(p.Sub, a.now()); err != nil {
+			log.Printf("sign-in: %v", err)
+		}
+	}
+	return err
+}
+
+// confirm does the asking: errRefused is a no, errUnavailable no answer. While Google can't be asked, its last yes stands for a day.
 func (a *Auth) confirm(ctx context.Context, p db.AuthPerson) error {
 	if !a.allowed(p.Email) {
 		return fmt.Errorf("%q is not in the allowed domain: %w", p.Email, errRefused)
@@ -429,8 +464,8 @@ func (a *Auth) confirm(ctx context.Context, p db.AuthPerson) error {
 		return fmt.Errorf("Google no longer vouches for %q: %w", p.Email, err)
 	}
 	var who claims
-	if err == nil && answer.IDToken != "" {
-		who, err = a.google.verify(ctx, answer.IDToken)
+	if err == nil {
+		who, err = a.google.again(ctx, answer)
 	}
 	if err != nil {
 		log.Printf("sign-in: checking %q again: %v", p.Email, err)
@@ -439,19 +474,13 @@ func (a *Auth) confirm(ctx context.Context, p db.AuthPerson) error {
 		}
 		return errUnavailable
 	}
-	if answer.IDToken != "" {
-		if who.Subject != p.Sub {
-			return fmt.Errorf("Google answered for another account than %q: %w", p.Email, errRefused)
-		}
-		// What a repeated ID token leaves out was checked at the sign-in; what it says counts.
-		if (who.HostedDomain != "" && !strings.EqualFold(who.HostedDomain, a.domain)) ||
-			(who.Email != "" && !a.allowed(who.Email)) || (who.EmailVerified != nil && !*who.EmailVerified) {
-			return fmt.Errorf("%q left the allowed domain: %w", p.Email, errRefused)
-		}
-		if who.Email != "" {
-			p.Email = who.Email
-		}
+	if who.Subject != p.Sub {
+		return fmt.Errorf("Google answered for another account than %q: %w", p.Email, errRefused)
 	}
+	if why := a.refuses(who); why != "" {
+		return fmt.Errorf("%q: %s: %w", p.Email, why, errRefused)
+	}
+	p.Email = who.Email
 	p.ConfirmedAt, p.GoogleToken = a.now(), nil // nil keeps the stored one
 	if answer.RefreshToken != "" {
 		p.GoogleToken = a.sealed("google "+p.Sub, []byte(answer.RefreshToken))

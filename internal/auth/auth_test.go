@@ -568,6 +568,7 @@ func TestARefreshAsksGoogle(t *testing.T) {
 		t.Errorf("%v", out)
 	}
 	s.google.Do(func() { s.google.Down = false })
+	s.later(failPause)
 	tokens = s.refresh(client, tokens, 200)
 	// The account moves to another domain, or is closed.
 	s.google.Do(func() { s.google.People["alice"].Hosted = "elsewhere.example" })

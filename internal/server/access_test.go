@@ -320,3 +320,16 @@ func TestMCPKick(t *testing.T) {
 		t.Errorf("after the kick: %v %s", failed, text)
 	}
 }
+
+// A signed-in person can't write a log line that says someone else kicked.
+func TestAPathCantForgeALogLine(t *testing.T) {
+	srv, _ := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	var logged bytes.Buffer
+	before := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(before)
+	getAuth(t, srv, "/api/sets/x%0Akick:%20set%20web-21%20by%20%22bob@example.com%22", "Bearer rva_tok")
+	if strings.Contains(logged.String(), "\nkick: ") {
+		t.Errorf("forged: %s", logged.String())
+	}
+}

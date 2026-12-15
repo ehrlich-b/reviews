@@ -176,7 +176,7 @@ func (s *Store) UseCode(hash string, p AuthPair, now time.Time) error {
 }
 
 // UseRefresh trades a refresh token for new ones. One used at or after again is taken once more: its answer may have been
-// lost, or two processes that share it refreshed at the same time. used_at stays the first use.
+// lost, or two processes that share it refreshed at the same time. p.Refresh is the same then. used_at stays the first use.
 func (s *Store) UseRefresh(hash string, p AuthPair, now, again time.Time) error {
 	return s.trade(p, `UPDATE auth_tokens SET used_at = CASE used_at WHEN 0 THEN ? ELSE used_at END
 		WHERE hash = ? AND kind = 'refresh' AND expires_at > ? AND (used_at = 0 OR used_at >= ?)
@@ -195,7 +195,8 @@ func (s *Store) trade(p AuthPair, use string, args ...any) error {
 	if err := tx.QueryRow(use, args...).Scan(&grant); err != nil {
 		return authErr("issue tokens", err)
 	}
-	if _, err := tx.Exec(`INSERT INTO auth_tokens (hash, grant_id, kind, expires_at) VALUES (?, ?, 'access', ?), (?, ?, 'refresh', ?)`,
+	if _, err := tx.Exec(`INSERT INTO auth_tokens (hash, grant_id, kind, expires_at) VALUES (?, ?, 'access', ?), (?, ?, 'refresh', ?)
+		ON CONFLICT (hash) DO NOTHING`,
 		p.Access, grant, p.AccessExpires.Unix(), p.Refresh, grant, p.RefreshExpires.Unix()); err != nil {
 		return fmt.Errorf("issue tokens: %w", err)
 	}

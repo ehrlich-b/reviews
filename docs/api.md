@@ -46,13 +46,15 @@ does all of this by itself:
    gets an id and no secret.
 2. `GET /oauth/authorize` with PKCE S256. The person signs in with Google and sees a page that names the app, the address
    their approval goes to and themselves. A redirect address must be one that was registered, character for character; on
-   localhost any port will do.
+   localhost any port will do. A host in another alphabet must be written as `xn--`. Errors in the request go back to an
+   app on localhost; for any other address they are shown to the person.
 3. `POST /oauth/token`. An access token lasts 30 minutes. A refresh token works once, and lasts 30 days from the last
    refresh. `resource` may be left out everywhere.
 
-- Every refresh asks Google whether the account still exists and is in the allowed domain. A no ends all of that person's
-  sign-ins. While Google can't be reached its last yes stands for a day; after that a refresh answers 503.
-- A refresh token that is used again within 30 seconds still works: an answer got lost, or two processes share it. Later
+- Every refresh asks Google whether the account still exists and is in the allowed domain, and so does a browser's session
+  every 30 minutes. A no ends all of that person's sign-ins. While Google can't be reached its last yes stands for a day; after that a refresh answers 503.
+- A refresh token that is used again within 30 seconds still works, and gives the same next refresh token: an answer got
+  lost, or two processes share it. Later
   than that, someone has a copy: that app's sign-in ends.
 - `POST /oauth/revoke` signs an app out.
 

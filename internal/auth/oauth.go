@@ -76,13 +76,16 @@ func portless(raw string) string {
 	return "http://" + strings.ToLower(u.Hostname()) + "\x00" + rest
 }
 
+var plainHost = regexp.MustCompile(`^[A-Za-z0-9.:\[\]-]+$`)
+
 // redirectOK is an address a code may be sent to: https, or http on the person's own machine.
 func redirectOK(raw string) bool {
 	if len(raw) > 500 || strings.ContainsAny(raw, "\\#") || strings.ContainsFunc(raw, func(r rune) bool { return r <= ' ' || r >= 0x7f }) {
 		return false
 	}
 	u, err := url.Parse(raw)
-	return err == nil && u.Opaque == "" && u.Hostname() != "" && secureURL(raw)
+	// Parsing decodes %XX in a host. The approval page shows the host, so it must be plain: xn-- for other alphabets.
+	return err == nil && u.Opaque == "" && u.Hostname() != "" && plainHost.MatchString(u.Host) && secureURL(raw)
 }
 
 func (a *Auth) handleResource(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +180,7 @@ type ask struct {
 var challengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 // readAsk checks an authorization request. Until the app and its address are known to belong together, an error is shown to
-// the person and goes nowhere; after that it goes back to the app. ok is false when an answer was written.
+// the person and goes nowhere; after that it goes back to an app on the person's own machine. ok is false when an answer was written.
 func (a *Auth) readAsk(w http.ResponseWriter, r *http.Request, v url.Values) (ask, bool) {
 	q := ask{ClientID: v.Get("client_id"), Redirect: v.Get("redirect_uri"), Challenge: v.Get("code_challenge"), State: v.Get("state"), Resource: v.Get("resource")}
 	var known bool
@@ -191,6 +194,11 @@ func (a *Auth) readAsk(w http.ResponseWriter, r *http.Request, v url.Values) (as
 		return q, false
 	}
 	fail := func(code, why string) (ask, bool) {
+		// Anyone can register any https address, so without a click this site sends nobody there.
+		if u, err := url.Parse(q.Redirect); err != nil || !loopback(u.Hostname()) {
+			a.page(w, http.StatusBadRequest, "The app's request can't be used", "It said: "+why+".")
+			return q, false
+		}
 		a.answerApp(w, r, q, url.Values{"error": {code}, "error_description": {why}})
 		return q, false
 	}
@@ -312,7 +320,7 @@ func (a *Auth) handleToken(w http.ResponseWriter, r *http.Request) {
 	a.prune()
 	switch form.Get("grant_type") {
 	case "authorization_code":
-		a.tradeCode(w, form)
+		a.tradeCode(w, r, form)
 	case "refresh_token":
 		a.tradeRefresh(w, r, form)
 	default:
@@ -335,7 +343,7 @@ func readForm(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 	return r.PostForm, true
 }
 
-func (a *Auth) tradeCode(w http.ResponseWriter, form url.Values) {
+func (a *Auth) tradeCode(w http.ResponseWriter, r *http.Request, form url.Values) {
 	bad := func(why string) { oauthError(w, http.StatusBadRequest, "invalid_grant", why) }
 	h, now := hash(form.Get("code")), a.now()
 	c, err := a.store.Code(h)
@@ -365,11 +373,10 @@ func (a *Auth) tradeCode(w http.ResponseWriter, form url.Values) {
 		a.storeError(w, err, "the person is gone")
 		return
 	}
-	if !a.allowed(p.Email) {
-		bad("this account can't sign in any more")
+	if !a.checked(w, r, p) {
 		return
 	}
-	pair, answer := a.newPair()
+	pair, answer := a.newPair(random())
 	err = a.store.UseCode(h, pair, now)
 	if errors.Is(err, db.ErrAuthGone) { // expired, or two requests had the same code and the other one was first
 		if again, err := a.store.Code(h); err == nil && again.Used {
@@ -409,21 +416,12 @@ func (a *Auth) tradeRefresh(w http.ResponseWriter, r *http.Request, form url.Val
 		a.storeError(w, err, "the person is gone")
 		return
 	}
-	if err := a.confirm(r.Context(), p); errors.Is(err, errRefused) {
-		log.Printf("sign-in: ended every sign-in of %q: %v", p.Email, err)
-		if err := a.store.RevokePerson(p.Sub, now); err != nil {
-			log.Printf("sign-in: %v", err)
-		}
-		bad("this account can't sign in any more")
-		return
-	} else if err != nil {
-		log.Printf("sign-in: refresh for %q: %v", p.Email, err)
-		w.Header().Set("Retry-After", "60")
-		oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "the account can't be checked right now")
+	if !a.checked(w, r, p) {
 		return
 	}
 	now = a.now()
-	pair, answer := a.newPair()
+	// A retry gets the same next refresh token, so a copied one can't start a chain of its own beside its owner's.
+	pair, answer := a.newPair(sign(a.nextKey, form.Get("refresh_token")))
 	if err := a.store.UseRefresh(h, pair, now, now.Add(-refreshAgain)); err != nil {
 		a.storeError(w, err, "the refresh token was used already or has expired")
 		return
@@ -431,9 +429,25 @@ func (a *Auth) tradeRefresh(w http.ResponseWriter, r *http.Request, form url.Val
 	writeJSON(w, http.StatusOK, answer)
 }
 
-// newPair makes an access and a refresh token: their rows, and the answer that holds them.
-func (a *Auth) newPair() (db.AuthPair, map[string]any) {
-	access, refresh, now := accessPrefix+random(), refreshPrefix+random(), a.now()
+// checked asks Google about the person before an app gets tokens for them. False when it answered the app instead.
+func (a *Auth) checked(w http.ResponseWriter, r *http.Request, p db.AuthPerson) bool {
+	err := a.stillGood(r.Context(), p)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, errRefused):
+		oauthError(w, http.StatusBadRequest, "invalid_grant", "this account can't sign in any more")
+	default:
+		log.Printf("sign-in: tokens for %q: %v", p.Email, err)
+		w.Header().Set("Retry-After", "60")
+		oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "the account can't be checked right now")
+	}
+	return false
+}
+
+// newPair makes an access token and, from next, a refresh token: their rows, and the answer that holds them.
+func (a *Auth) newPair(next string) (db.AuthPair, map[string]any) {
+	access, refresh, now := accessPrefix+random(), refreshPrefix+next, a.now()
 	return db.AuthPair{Access: hash(access), Refresh: hash(refresh), AccessExpires: now.Add(accessLife), RefreshExpires: now.Add(refreshLife)},
 		map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": int(accessLife.Seconds()), "refresh_token": refresh, "scope": Scope}
 }

@@ -88,6 +88,7 @@ type Auth struct {
 	now       func() time.Time
 	clientKey []byte      // signs client ids
 	formKey   []byte      // signs approval forms
+	nextKey   []byte      // makes a refresh token's successor
 	seal      cipher.AEAD // the sign-in cookie and Google's tokens
 	mux       *http.ServeMux
 
@@ -122,6 +123,9 @@ func New(store *db.Store, c Config) (*Auth, error) {
 		return nil, err
 	}
 	if a.formKey, err = hkdf.Key(sha256.New, key, nil, "approval forms", 32); err != nil {
+		return nil, err
+	}
+	if a.nextKey, err = hkdf.Key(sha256.New, []byte(a.google.secret), key, "next refresh tokens", 32); err != nil {
 		return nil, err
 	}
 	// With the client secret in it, the database alone opens nothing.
@@ -195,13 +199,22 @@ func (a *Auth) Bearer(r *http.Request) (Person, error) {
 	return a.person(a.store.AccessPerson(hash(token), a.now()))
 }
 
-// Session is who is signed in in the browser a request comes from.
+// Session is who is signed in in the browser a request comes from. Google is asked about them again as often as an app's
+// access token runs out.
 func (a *Auth) Session(r *http.Request) (Person, error) {
 	c, err := r.Cookie(a.cookieName("session"))
 	if err != nil {
 		return Person{}, ErrNobody
 	}
-	return a.person(a.store.SessionPerson(hash(c.Value), a.now()))
+	p, err := a.store.SessionPerson(hash(c.Value), a.now())
+	if err == nil && a.now().Sub(p.ConfirmedAt) >= accessLife {
+		if err := a.stillGood(r.Context(), p); errors.Is(err, errRefused) {
+			return Person{}, ErrNobody
+		} else if err != nil {
+			return Person{}, err
+		}
+	}
+	return a.person(p, err)
 }
 
 // person checks the domain again: the setting may have changed since they signed in.

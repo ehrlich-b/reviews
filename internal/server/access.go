@@ -75,7 +75,7 @@ func (s *Server) reviewAccess(next http.HandlerFunc) http.HandlerFunc {
 			s.notSignedIn(w, r, err)
 			return
 		}
-		log.Printf("results: %q reads %s", p.Email, r.URL.Path)
+		log.Printf("results: %q reads %q", p.Email, r.URL.Path)
 		next(w, withPerson(r, p))
 	}
 }

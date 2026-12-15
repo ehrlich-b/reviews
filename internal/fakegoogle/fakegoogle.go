@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -46,6 +47,8 @@ type Google struct {
 	Tamper   func(header, claims map[string]any) // changes an ID token before it is signed
 	SignWith *rsa.PrivateKey                     // signs instead of the published key
 	NoToken  bool                                // gives no refresh token
+	Bare     bool                                // a refresh's ID token has no email or hosted domain
+	NoID     bool                                // a refresh gives no ID token
 	Down     bool
 	Asked    int // calls of the token endpoint
 	Now      func() time.Time
@@ -54,6 +57,7 @@ type Google struct {
 	key   *rsa.PrivateKey
 	codes map[string]grant
 	long  map[string]string // refresh token -> account name
+	short map[string]string // access token -> account name
 }
 
 type grant struct{ account, nonce, challenge, redirect, client string }
@@ -64,7 +68,7 @@ func New(base string) (*Google, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Google{URL: base, People: Accounts(), key: key, codes: map[string]grant{}, long: map[string]string{}, Now: time.Now}, nil
+	return &Google{URL: base, People: Accounts(), key: key, codes: map[string]grant{}, long: map[string]string{}, short: map[string]string{}, Now: time.Now}, nil
 }
 
 // Do changes the provider while it serves.
@@ -83,7 +87,8 @@ func (g *Google) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/.well-known/openid-configuration":
-		answer(w, 200, map[string]any{"issuer": g.URL, "authorization_endpoint": g.URL + "/auth", "token_endpoint": g.URL + "/token", "jwks_uri": g.URL + "/keys"})
+		answer(w, 200, map[string]any{"issuer": g.URL, "authorization_endpoint": g.URL + "/auth", "token_endpoint": g.URL + "/token", "jwks_uri": g.URL + "/keys",
+			"userinfo_endpoint": g.URL + "/userinfo"})
 	case "/keys":
 		e := big.NewInt(int64(g.key.E)).Bytes()
 		answer(w, 200, map[string]any{"keys": []map[string]any{{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "k1", "n": b64(g.key.N.Bytes()), "e": b64(e)}}})
@@ -91,6 +96,13 @@ func (g *Google) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.authorize(w, r)
 	case "/token":
 		g.token(w, r)
+	case "/userinfo":
+		a := g.People[g.short[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]]
+		if a == nil || a.Closed {
+			answer(w, 401, map[string]any{"error": "invalid_token"})
+			return
+		}
+		answer(w, 200, a.claims())
 	case "/close": // an account that is suspended or deleted
 		if a := g.People[r.URL.Query().Get("account")]; a != nil {
 			a.Closed = true
@@ -152,13 +164,20 @@ func (g *Google) token(w http.ResponseWriter, r *http.Request) {
 		refused()
 		return
 	}
+	g.short[out["access_token"].(string)] = name
+	refresh := f.Get("grant_type") == "refresh_token"
+	if refresh && g.NoID {
+		answer(w, 200, out)
+		return
+	}
 	now := g.Now()
 	head := map[string]any{"alg": "RS256", "kid": "k1", "typ": "JWT"}
-	claims := map[string]any{"iss": g.URL, "aud": f.Get("client_id"), "azp": f.Get("client_id"), "sub": a.Sub, "email": a.Email,
-		"email_verified": !a.Unverified, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}
-	if a.Hosted != "" {
-		claims["hd"] = a.Hosted
+	claims := a.claims()
+	if refresh && g.Bare {
+		claims = map[string]any{"sub": a.Sub}
 	}
+	claims["iss"], claims["aud"], claims["azp"] = g.URL, f.Get("client_id"), f.Get("client_id")
+	claims["iat"], claims["exp"] = now.Unix(), now.Add(time.Hour).Unix()
 	if nonce != "" {
 		claims["nonce"] = nonce
 	}
@@ -180,6 +199,15 @@ func (g *Google) token(w http.ResponseWriter, r *http.Request) {
 	}
 	out["id_token"] = signed + "." + b64(sig)
 	answer(w, 200, out)
+}
+
+// claims are what the provider says about an account.
+func (a *Account) claims() map[string]any {
+	c := map[string]any{"sub": a.Sub, "email": a.Email, "email_verified": !a.Unverified}
+	if a.Hosted != "" {
+		c["hd"] = a.Hosted
+	}
+	return c
 }
 
 func answer(w http.ResponseWriter, code int, v any) {
