@@ -3,6 +3,7 @@
 package sample
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -73,4 +74,19 @@ func Load(store *db.Store, file string) error {
 		}
 	}
 	return nil
+}
+
+// SignIn gives email an access token that works for a year, without a sign-in: "rva_" and whatever the caller likes.
+func SignIn(store *db.Store, email, token string) error {
+	hash := func(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
+	now := time.Now()
+	later := now.AddDate(1, 0, 0)
+	if err := store.SavePerson(db.AuthPerson{Sub: "sample " + email, Email: email, ConfirmedAt: now}); err != nil {
+		return fmt.Errorf("sample: %w", err)
+	}
+	g := db.AuthGrant{ID: token, Sub: "sample " + email, ClientHash: "sample", ClientName: "sample"}
+	if err := store.AddGrant(g, hash("code "+token), "", "", now, later); err != nil {
+		return fmt.Errorf("sample: %w", err)
+	}
+	return store.UseCode(hash("code "+token), db.AuthPair{Access: hash(token), Refresh: hash("refresh " + token), AccessExpires: later, RefreshExpires: later}, now)
 }

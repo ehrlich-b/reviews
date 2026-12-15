@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ehrlich-b/reviews/internal/auth"
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/giteaapi"
 	"github.com/ehrlich-b/reviews/internal/jira"
@@ -133,7 +134,11 @@ func serveCmd() {
 		ReviewsChannel:   strings.TrimSpace(os.Getenv("NAG_REVIEWS_CHANNEL")),
 		ChunkResultsDir:  strings.TrimSpace(os.Getenv("CHUNK_RESULTS_DIR")),
 		ResultsAPIToken:  os.Getenv("RESULTS_API_TOKEN"),
-		ResultsKickToken: os.Getenv("RESULTS_KICK_TOKEN"),
+		SignIn: auth.Config{ClientID: os.Getenv("GOOGLE_CLIENT_ID"), ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+			Domain: os.Getenv("ALLOWED_EMAIL_DOMAIN"), PublicURL: os.Getenv("PUBLIC_URL"), Issuer: os.Getenv("GOOGLE_ISSUER")},
+	}
+	if os.Getenv("RESULTS_KICK_TOKEN") != "" {
+		log.Printf("RESULTS_KICK_TOKEN is no longer used: people kick reviews by signing in")
 	}
 	if v := strings.TrimSpace(os.Getenv("RESULTS_KICKS_PER_DAY")); v != "" {
 		if cfg.KicksPerDay, err = strconv.Atoi(v); err != nil || cfg.KicksPerDay < 1 {

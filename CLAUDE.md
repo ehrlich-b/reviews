@@ -12,6 +12,9 @@ DESIGN.md has the triage model; METRICS.md defines every `/metrics` series.
   may add `needs_human` marks and warnings, never remove them. Routes: `internal/server/sets.go`, `docs/api.md`.
 - What is to come and kicks: `internal/results/queue.go` reads the scheduler's `queue.json`, `internal/server/kick.go` takes
   kicks, `internal/db/kicks.go` stores them. The service starts nothing itself.
+- Sign-in: `internal/auth` (Google OpenID Connect, and the OAuth server for MCP clients), `internal/db/auth.go`. Who may call
+  what: `internal/server/access.go`. The MCP tools in `internal/server/mcp.go` run the REST handlers, so change those.
+  `internal/fakegoogle` stands in for Google in tests and in the sample.
 - `cmd/sample`, `internal/sample`: `make sample` serves `testdata/sample` locally.
 - `internal/giteaapi`: read-only Gitea REST client. `internal/sync`: reads the GitHub mirror on Gitea into SQLite,
   parses what the bridge writes (`mirror.go`, `identity.go`) and classifies PRs.

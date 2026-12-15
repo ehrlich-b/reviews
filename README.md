@@ -47,6 +47,8 @@ Open http://localhost:8080.
   the review channel), `GET /api/sets/{id}` and `GET /api/prs/{owner}/{repo}/{number}/review` (findings joined to
   chunks, scores, what a person must read, what is out of date; `?format=md` for agents). See
   [docs/api.md](docs/api.md); `make sample` starts a local server with made-up data to build a UI against.
+- Serves the same over MCP at `/mcp` (`list_sets`, `get_review`, `kick_review`), with its own OAuth sign-in:
+  `claude mcp add --transport http reviews https://reviews.example.com/mcp`.
 
 ## Configuration
 
@@ -63,10 +65,22 @@ Everything site-specific comes from the environment. No site setting has a defau
 | `GITHUB_ORGS` | The GitHub org(s) the mirror stands for, comma-separated. Empty: no sync. | `acme` |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` | Optional Jira, for ticket titles. | `https://acme.example.com` |
 | `CHUNK_RESULTS_DIR` | Optional: the review runner's results tree, read for `GET /api/prs/{owner}/{repo}/{number}/chunks` (`OWNER/REPO/N/chunks/latest.json`). Unset: that route answers 404. The set and review routes read `sets/ID/REVISION/*.json` under it. | `/var/lib/review-runner/results` |
-| `RESULTS_API_TOKEN` | The bearer token of `GET /api/sets`, `GET /api/sets/{id}` and `GET /api/prs/{owner}/{repo}/{number}/review`. Unset: those routes answer 404. | |
-| `RESULTS_KICK_TOKEN` | The bearer token of `POST /api/sets/{id}/kick` and `POST /api/prs/{owner}/{repo}/{number}/kick`, which ask for a review. Not the one above: the same value turns them off. Unset: those routes answer 404. | |
+| `RESULTS_API_TOKEN` | The review scheduler's bearer token. It reads the list of sets, `GET /api/sets`, and nothing else. Keep it on the host. | |
 | `RESULTS_KICKS_PER_DAY` | Kicks one set may get in a UTC day. | `3` |
 | `RISK_TIERS_PATH` | Optional JSON file of risk tiers per open PR (`{"prs":[{"repo":"api","github":12,"tier":"high"}]}`); shows a badge and tightens nag thresholds. | `/var/lib/tiers/last-run.json` |
+
+### Sign-in
+
+Reading a review and asking for one need a person who signed in with Google. The dashboard, `/nag`, `/me` and `/metrics`
+stay open. Without a client id and secret sign-in is off: reviews and kicks answer 404, there is no `/mcp`, and the log
+says so once at the start. See [docs/api.md](docs/api.md#sign-in).
+
+| Variable | Meaning | Example |
+|---|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google OAuth client of type "Web application". Its redirect URI is `PUBLIC_URL` and `/auth/google/callback`. | |
+| `ALLOWED_EMAIL_DOMAIN` | The Google Workspace domain whose accounts may sign in. Unset: nobody. | `example.com` |
+| `PUBLIC_URL` | Also the sign-in's address: https (or http on localhost), without a path. | `https://reviews.example.com` |
+| `GOOGLE_ISSUER` | Another OpenID Connect issuer, for tests. | |
 
 ### Identity
 

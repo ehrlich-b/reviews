@@ -14,13 +14,12 @@ import (
 	"github.com/ehrlich-b/reviews/internal/db"
 )
 
-// kickServer serves a copy of the sample's results with both tokens, at a fixed time that tests can move.
+// kickServer serves a copy of the sample's results at a fixed time that tests can move.
 func kickServer(t *testing.T) (*Server, *db.Store, string, *time.Time) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "results")
 	copyTree(t, filepath.Join(sampleDir, "results"), dir)
 	srv, store := setsServer(t, dir, "tok")
-	srv.kickToken = "kick-tok"
 	at := time.Date(2026, 1, 12, 17, 0, 0, 0, time.UTC)
 	srv.clock = func() time.Time { return at }
 	return srv, store, dir, &at
@@ -69,7 +68,7 @@ func postKick(srv *Server, path, token, body string) (int, map[string]any) {
 
 func kickIt(t *testing.T, srv *Server, path string, want int) map[string]any {
 	t.Helper()
-	code, out := postKick(srv, path, "kick-tok", `{"by":"alice"}`)
+	code, out := postKick(srv, path, "rva_tok", "")
 	if code != want {
 		t.Fatalf("POST %s: %d, want %d: %v", path, code, want, out)
 	}
@@ -115,44 +114,6 @@ func push(t *testing.T, store *db.Store, repo string, number int, head string) {
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		t.Fatalf("no PR %s#%d", repo, number)
-	}
-}
-
-func TestKickTokens(t *testing.T) {
-	srv, store, _, _ := kickServer(t)
-	for _, path := range []string{"/api/sets/web-21/kick", "/api/prs/acme/web/21/kick"} {
-		for token, want := range map[string]int{"": 401, "nope": 401, "tok": 403} {
-			if code, _ := postKick(srv, path, token, `{"by":"alice"}`); code != want {
-				t.Errorf("%s with %q: %d, want %d", path, token, code, want)
-			}
-		}
-	}
-	if rec := getAuth(t, srv, "/api/sets", "Bearer kick-tok"); rec.Code != 401 {
-		t.Errorf("the kick token reads: %d", rec.Code)
-	}
-	if kicks, _ := store.Kicks(time.Time{}); len(kicks) != 0 {
-		t.Errorf("a refused kick was stored: %v", kicks)
-	}
-	srv.kickToken = ""
-	if code, _ := postKick(srv, "/api/sets/web-21/kick", "tok", `{"by":"alice"}`); code != 404 {
-		t.Errorf("without a kick token: %d, want 404", code)
-	}
-}
-
-func TestOneTokenForBothTakesNoKicks(t *testing.T) {
-	_, store, dir, _ := kickServer(t)
-	srv := New(store, nil, []string{"acme"}, Config{ChunkResultsDir: dir, ResultsAPIToken: "tok", ResultsKickToken: " tok\n"})
-	if code, _ := postKick(srv, "/api/sets/web-21/kick", "tok", `{"by":"alice"}`); code != 404 {
-		t.Errorf("%d, want 404", code)
-	}
-}
-
-func TestKickNeedsAName(t *testing.T) {
-	srv, _, _, _ := kickServer(t)
-	for _, body := range []string{"", "{}", `{"by":" "}`, `{"by":7}`, `{"by":"a\nb"}`, `{"by":"` + strings.Repeat("a", 5000) + `"}`} {
-		if code, _ := postKick(srv, "/api/sets/web-21/kick", "kick-tok", body); code != 400 {
-			t.Errorf("%.40s: %d, want 400", body, code)
-		}
 	}
 }
 
@@ -230,7 +191,7 @@ func TestACurrentReviewIsNotKicked(t *testing.T) {
 	if doc["stale"] != true || next(doc)["state"] != "pending" {
 		t.Errorf("stale %v, next %v", doc["stale"], next(doc))
 	}
-	if md := getAuth(t, srv, "/api/sets/ABC-123?format=md", "Bearer tok").Body.String(); !strings.Contains(md, "A newer review is pending") {
+	if md := getAuth(t, srv, "/api/sets/ABC-123?format=md", "Bearer rva_tok").Body.String(); !strings.Contains(md, "A newer review is pending") {
 		t.Errorf("the Markdown doesn't say so: %.600s", md)
 	}
 }
@@ -270,11 +231,11 @@ func TestKicksAtOnceStoreOne(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			postKick(srv, "/api/sets/web-21/kick", "kick-tok", `{"by":"alice"}`)
+			postKick(srv, "/api/sets/web-21/kick", "rva_tok", "")
 		}()
 	}
 	wg.Wait()
-	if kicks, _ := store.Kicks(time.Time{}); len(kicks) != 1 || kicks[0].By != "alice" || kicks[0].PRs[0] != "acme/web#21" {
+	if kicks, _ := store.Kicks(time.Time{}); len(kicks) != 1 || kicks[0].By != "alice@example.com" || kicks[0].PRs[0] != "acme/web#21" {
 		t.Errorf("%+v", kicks)
 	}
 }

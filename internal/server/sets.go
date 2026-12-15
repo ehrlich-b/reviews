@@ -1,8 +1,6 @@
 package server
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,30 +16,6 @@ import (
 	"github.com/ehrlich-b/reviews/internal/reviewsposted"
 	"github.com/ehrlich-b/reviews/internal/sets"
 )
-
-// resultsAuth guards the set and review routes with RESULTS_API_TOKEN: findings quote private code and unfixed
-// security holes. Without a token or a results tree the routes don't exist.
-func (s *Server) resultsAuth(next http.HandlerFunc) http.HandlerFunc {
-	want := sha256.Sum256([]byte(s.resultsToken))
-	return func(w http.ResponseWriter, r *http.Request) {
-		if s.resultsToken == "" {
-			jsonError(w, http.StatusNotFound, "review results are not configured")
-			return
-		}
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		got := sha256.Sum256([]byte(strings.TrimSpace(token))) // equal lengths, so the comparison takes the same time
-		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 || !strings.EqualFold(scheme, "Bearer") {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			jsonError(w, http.StatusUnauthorized, "want Authorization: Bearer <token>")
-			return
-		}
-		if s.chunkResults == "" {
-			jsonError(w, http.StatusNotFound, "review results are not configured")
-			return
-		}
-		next(w, r)
-	}
-}
 
 // queueSet is one set of the queue with its review's state.
 type queueSet struct {
@@ -189,6 +163,9 @@ func (s *Server) serveReview(w http.ResponseWriter, r *http.Request, open []sets
 		return
 	}
 	doc.Next = q.Next
+	if r.URL.Query().Get("chunks") == "false" {
+		doc.Chunks = nil // null, not empty: they were left out, not missing
+	}
 	if format == "md" {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")

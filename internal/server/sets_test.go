@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ehrlich-b/reviews/internal/auth"
 	"github.com/ehrlich-b/reviews/internal/chunk"
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/sample"
@@ -20,7 +21,10 @@ import (
 
 const sampleDir = "../../testdata/sample"
 
-// setsServer serves the sample's PRs over results with the token "tok".
+// signInConfig is a sign-in whose provider is never asked: these tests' people have their tokens already.
+var signInConfig = auth.Config{ClientID: "id", ClientSecret: "secret", Domain: "example.com", PublicURL: "https://reviews.example.com", Issuer: "https://nobody.invalid"}
+
+// setsServer serves the sample's PRs over results. token is the scheduler's, and "rva_"+token is alice's.
 func setsServer(t testing.TB, results, token string) (*Server, *db.Store) {
 	t.Helper()
 	store, err := db.Open(filepath.Join(t.TempDir(), "reviews.db"))
@@ -31,7 +35,10 @@ func setsServer(t testing.TB, results, token string) (*Server, *db.Store) {
 	if err := sample.Load(store, filepath.Join(sampleDir, "prs.json")); err != nil {
 		t.Fatal(err)
 	}
-	return New(store, nil, []string{"acme"}, Config{ChunkResultsDir: results, ResultsAPIToken: token,
+	if err := sample.SignIn(store, "alice@example.com", "rva_"+token); err != nil {
+		t.Fatal(err)
+	}
+	return New(store, nil, []string{"acme"}, Config{ChunkResultsDir: results, ResultsAPIToken: token, SignIn: signInConfig,
 		RiskTiersPath: filepath.Join(sampleDir, "tiers.json")}), store
 }
 
@@ -48,47 +55,13 @@ func getAuth(t testing.TB, srv *Server, path, auth string) *httptest.ResponseRec
 
 func getJSON(t testing.TB, srv *Server, path string, want int) map[string]any {
 	t.Helper()
-	rec := getAuth(t, srv, path, "Bearer tok")
+	rec := getAuth(t, srv, path, "Bearer rva_tok")
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != want {
 		t.Fatalf("GET %s: %d, want %d: %.300s", path, rec.Code, want, rec.Body.String())
 	}
 	return body
 }
-
-var resultRoutes = []string{"/api/sets", "/api/sets/ABC-123", "/api/prs/acme/web/17/review"}
-
-func TestResultsToken(t *testing.T) {
-	results := filepath.Join(sampleDir, "results")
-	srv, _ := setsServer(t, results, "tok")
-	for _, p := range resultRoutes {
-		for auth, want := range map[string]int{"Bearer tok": 200, "bearer tok": 200, "": 401, "Bearer": 401, "Bearer ": 401, "Bearer to": 401,
-			"Bearer tokk": 401, "Basic tok": 401, "tok": 401} {
-			rec := getAuth(t, srv, p, auth)
-			if rec.Code != want {
-				t.Errorf("GET %s with %q: %d, want %d", p, auth, rec.Code, want)
-			}
-			if want == 401 && strings.Contains(rec.Body.String(), "ABC-123") {
-				t.Errorf("GET %s with %q leaked: %s", p, auth, rec.Body)
-			}
-		}
-	}
-	for what, srv := range map[string]*Server{
-		"no token":       first(setsServer(t, results, "")),
-		"a blank token":  first(setsServer(t, results, "  ")),
-		"no results dir": first(setsServer(t, "", "tok")),
-	} {
-		for _, p := range resultRoutes {
-			for _, auth := range []string{"Bearer tok", "Bearer ", "Bearer"} {
-				if rec := getAuth(t, srv, p, auth); rec.Code != 404 && !(what == "no results dir" && auth != "Bearer tok") {
-					t.Errorf("%s: GET %s with %q: %d, want 404", what, p, auth, rec.Code)
-				}
-			}
-		}
-	}
-}
-
-func first(s *Server, _ *db.Store) *Server { return s }
 
 func TestSetsRoutes(t *testing.T) {
 	srv, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
@@ -146,7 +119,7 @@ func TestSetsRoutes(t *testing.T) {
 		}
 	}
 	getJSON(t, srv, "/api/sets/ABC-123?format=xml", 400)
-	rec := getAuth(t, srv, "/api/sets/ABC-123?format=md", "Bearer tok")
+	rec := getAuth(t, srv, "/api/sets/ABC-123?format=md", "Bearer rva_tok")
 	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(rec.Body.String(), "## Chunks a person should read (4 of 10)") {
 		t.Errorf("markdown: %d %s", rec.Code, rec.Body)
 	}
@@ -180,7 +153,7 @@ func TestResultsRoutesPaths(t *testing.T) {
 	for _, p := range []string{"/api/sets/..", "/api/sets/%2e%2e", "/api/sets/..%2f..", "/api/sets/.hidden", "/api/sets/a%00b", "/api/sets/a%2fb",
 		"/api/sets/" + strings.Repeat("a", 101), "/api/prs/acme/%2e%2e/7/review", "/api/prs/..%2f/api/7/review", "/api/prs/acme/api/07/review",
 		"/api/prs/acme/api/1234567890/review"} {
-		rec := getAuth(t, srv, p, "Bearer tok")
+		rec := getAuth(t, srv, p, "Bearer rva_tok")
 		if rec.Code == 200 || rec.Code >= 500 || strings.Contains(rec.Body.String(), "secret") {
 			t.Errorf("GET %s: %d %s", p, rec.Code, rec.Body)
 		}
@@ -311,7 +284,7 @@ func TestANewIDKeepsTheReview(t *testing.T) {
 			add(store)
 			after := setOf(t, srv, "acme/api", 52)
 			st := after["review"].(map[string]any)["status"]
-			code := getAuth(t, srv, "/api/prs/acme/api/52/review", "Bearer tok").Code
+			code := getAuth(t, srv, "/api/prs/acme/api/52/review", "Bearer rva_tok").Code
 			if before["revision"] != after["revision"] {
 				t.Fatal("revision moved")
 			}
@@ -326,7 +299,7 @@ func TestQueueOfAnUnreadableTree(t *testing.T) {
 	dir := t.TempDir()
 	os.Mkdir(filepath.Join(dir, "sets"), 0)
 	srv, _ := setsServer(t, dir, "tok")
-	rec := getAuth(t, srv, "/api/sets", "Bearer tok")
+	rec := getAuth(t, srv, "/api/sets", "Bearer rva_tok")
 	if rec.Code != 500 {
 		t.Errorf("sets/ can't be read: %d with %d sets failed", rec.Code, strings.Count(rec.Body.String(), `"status":"failed"`))
 	}
@@ -384,7 +357,10 @@ func bigTree(b *testing.B) (*Server, string) {
 		put(filepath.Join(d, "chunks.json"), map[string]any{"prs": docs, "high_paths": []any{}})
 		put(filepath.Join(d, "scores.json"), map[string]any{"scores": scores})
 	}
-	return New(store, nil, []string{"acme"}, Config{ChunkResultsDir: dir, ResultsAPIToken: "tok"}), dir
+	if err := sample.SignIn(store, "alice@example.com", "rva_tok"); err != nil {
+		b.Fatal(err)
+	}
+	return New(store, nil, []string{"acme"}, Config{ChunkResultsDir: dir, SignIn: signInConfig}), dir
 }
 
 func BenchmarkSets600PRs(b *testing.B) {
@@ -393,7 +369,7 @@ func BenchmarkSets600PRs(b *testing.B) {
 		b.Fatalf("%d sets", n)
 	}
 	for b.Loop() {
-		getAuth(b, srv, "/api/sets", "Bearer tok")
+		getAuth(b, srv, "/api/sets", "Bearer rva_tok")
 	}
 }
 
@@ -403,6 +379,6 @@ func BenchmarkReview6000Chunks(b *testing.B) {
 		b.Fatalf("%d chunks", n)
 	}
 	for b.Loop() {
-		getAuth(b, srv, "/api/sets/ABC-1", "Bearer tok")
+		getAuth(b, srv, "/api/sets/ABC-1", "Bearer rva_tok")
 	}
 }

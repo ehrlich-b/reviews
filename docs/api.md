@@ -7,8 +7,11 @@ To build a UI, start a local server with made-up data:
 
 ```
 make sample
-curl -H "Authorization: Bearer sample-token" http://127.0.0.1:8080/api/sets
+curl -H "Authorization: Bearer rva_sample" http://127.0.0.1:8080/api/sets
 ```
+
+`rva_sample` is alice@example.com's. Sign-in works too, with made-up accounts: open http://localhost:8080/api/sets in a
+browser, or add http://localhost:8080/mcp to an MCP client.
 
 It serves `testdata/sample`: ABC-123 is three PRs reviewed before the last push to one of them (so the set is stale),
 with three findings, one chunk without a score and one unposted sibling; `api-52` is current and clean; ABC-130 is being
@@ -16,18 +19,55 @@ reviewed; `web-21` has no review.
 
 ## Access
 
-Every call needs `Authorization: Bearer <token>`: the service's `RESULTS_API_TOKEN` to read, its `RESULTS_KICK_TOKEN` to kick.
+A person signs in with Google. An app sends their access token as `Authorization: Bearer <token>`; a browser that opens a
+review is sent to sign in and back. A kick takes only an access token, not a browser's sign-in. The scheduler's
+`RESULTS_API_TOKEN` reads `GET /api/sets` and nothing else.
 
 | Answer | When |
 |---|---|
-| 401 | The token is missing or wrong. |
-| 404 without `status` | The service has no `RESULTS_API_TOKEN` or no `CHUNK_RESULTS_DIR`. |
+| 401 | No access token, or it is wrong or has expired. `WWW-Authenticate` says where to sign in. |
+| 403 | It is the scheduler's token. |
+| 503 | The sign-in can't be checked right now. The token may be fine. |
+| 404 without `status` | Sign-in is off, or the service has no `CHUNK_RESULTS_DIR`. |
 | 404 with `status` | There is no finished review. `status` is the queue's: `none`, `pending`, `running` or `failed`; `done` when the set's review doesn't cover the PR you asked for. `next` says whether one is coming. |
 | 400 | A malformed id, PR or `format`. |
 | 500 | The results tree, a status file or a finished review can't be read. A status file with damaged content is `failed`, not a 500. |
 
 There are no CORS headers: call it from a server or a script, not from a page on another origin. Keep the token out of
 pages you publish.
+
+## Sign-in
+
+The service is an OAuth 2.1 authorization server for its own MCP endpoint, `/mcp`, and the same tokens work on the routes
+here. `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server` describe it; an MCP client
+does all of this by itself:
+
+1. `POST /oauth/register` with `redirect_uris` (https, or http on localhost) and `client_name`. Every client is public: it
+   gets an id and no secret.
+2. `GET /oauth/authorize` with PKCE S256. The person signs in with Google and sees a page that names the app, the address
+   their approval goes to and themselves. A redirect address must be one that was registered, character for character; on
+   localhost any port will do.
+3. `POST /oauth/token`. An access token lasts 30 minutes. A refresh token works once, and lasts 30 days from the last
+   refresh. `resource` may be left out everywhere.
+
+- Every refresh asks Google whether the account still exists and is in the allowed domain. A no ends all of that person's
+  sign-ins. While Google can't be reached its last yes stands for a day; after that a refresh answers 503.
+- A refresh token that is used again within 30 seconds still works: an answer got lost, or two processes share it. Later
+  than that, someone has a copy: that app's sign-in ends.
+- `POST /oauth/revoke` signs an app out.
+
+## MCP
+
+`claude mcp add --transport http reviews https://reviews.example.com/mcp`. Each tool's text is the JSON (or Markdown) of the route.
+
+| Tool | Route | Arguments |
+|---|---|---|
+| `list_sets` | `GET /api/sets` | `ticket` |
+| `get_review` | `GET /api/sets/{id}` or `GET /api/prs/.../review` | one of `set`, `ticket`, or `repository` (`owner/name`) with `number`; `format`; `chunks` |
+| `kick_review` | `POST .../kick` | one of `set`, `ticket`, or `repository` with `number` |
+
+`get_review` leaves out `chunks` unless asked, as `?chunks=false` does: `chunks` is then null. A set without a finished
+review is an answer, not an error: it has `status` and `next`.
 
 ## `GET /api/sets`
 
@@ -541,21 +581,22 @@ Asks for a review of the set, or of the set the PR is in, now: it goes first, an
 limit. It does not skip the daily amount or the off switch; then the kick is kept, and `next.reason` says `budget` or `off`.
 
 ```
-curl -X POST -H "Authorization: Bearer sample-kick-token" -d '{"by": "alice"}' http://127.0.0.1:8080/api/sets/web-21/kick
+curl -X POST -H "Authorization: Bearer rva_sample" http://127.0.0.1:8080/api/sets/web-21/kick
 ```
 
-`by` is who asked: required, at most 200 characters, stored and logged. Every answer about a set has `id`, `revision`,
-`review` and `next`, as in the queue.
+The kick is stored and logged under the email address of whoever is signed in. It needs no body; one with a `by` that isn't
+them is refused. Every answer about a set has `id`, `revision`, `review` and `next`, as in the queue, and `outcome`.
 
 | Answer | When |
 |---|---|
-| 202 | The kick is stored; or the set was already kicked or is being reviewed, and nothing was added. |
-| 200 | The finished review is current. Nothing starts. |
-| 400 | A malformed id, PR or body. |
-| 401, 403 | The token is missing or wrong; it is the read token. |
-| 404 without `status` | The service has no kick token. |
+| 202 `accepted` | The kick is stored. |
+| 202 `already_coming` | The set was already kicked or is being reviewed. Nothing was added. |
+| 200 `current` | The finished review is current. Nothing starts. |
+| 400 | A malformed id, PR or body, or a `by` that is someone else. |
+| 401, 403 | No access token that works; it is the scheduler's token. |
+| 404 without `status` | Sign-in is off. |
 | 404 with `status` | Not a posted set: post the PR in the review channel first. |
-| 429 | The set had its kicks for today (`RESULTS_KICKS_PER_DAY`, a UTC day). `Retry-After` says when the next is taken. |
+| 429 `limit` | The set had its kicks for today (`RESULTS_KICKS_PER_DAY`, a UTC day). `Retry-After` says when the next is taken. |
 
 A kick lasts until a run starts on the set, so commits pushed in between are reviewed with it. It also ends when the set's
 review is current without one: a push was undone, or the PR with the new commit merged.

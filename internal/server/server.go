@@ -16,6 +16,7 @@ import (
 	gosync "sync"
 	"time"
 
+	"github.com/ehrlich-b/reviews/internal/auth"
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/nag"
 	"github.com/ehrlich-b/reviews/internal/reviewsposted"
@@ -53,8 +54,8 @@ type Server struct {
 	reviewsReader    *reviewsposted.Reader // nil: NAG_REVIEWS_CHANNEL unset
 	teams            *teamChannelState     // nil: NAG_TEAM_CHANNELS unset
 	chunkResults     string                // CHUNK_RESULTS_DIR; "" serves no chunks
-	resultsToken     string                // RESULTS_API_TOKEN; "" serves no sets and no reviews
-	kickToken        string                // RESULTS_KICK_TOKEN; "" takes no kicks
+	queueToken       string                // RESULTS_API_TOKEN: the scheduler's, which only lists the sets
+	auth             *auth.Auth            // nil: sign-in is off, so nobody reads a review or kicks
 	kicksPerDay      int                   // RESULTS_KICKS_PER_DAY
 	kickMu           gosync.Mutex          // one kick at a time, so two can't both be the last one allowed
 
@@ -111,11 +112,11 @@ type Config struct {
 	// ChunkResultsDir (CHUNK_RESULTS_DIR) is the review runner's results tree, where it stores each PR's chunks.
 	// Empty: the chunks route answers 404.
 	ChunkResultsDir string
-	// ResultsAPIToken (RESULTS_API_TOKEN) is the bearer token of the set and review routes. Empty: they answer 404.
+	// ResultsAPIToken (RESULTS_API_TOKEN) is the review scheduler's bearer token. It reads the list of sets, GET /api/sets,
+	// and nothing else. Empty: only people who signed in read it.
 	ResultsAPIToken string
-	// ResultsKickToken (RESULTS_KICK_TOKEN) is the bearer token of the kick routes, which start a paid review. It must
-	// not be the read token. Empty: they answer 404.
-	ResultsKickToken string
+	// SignIn are the Google sign-in's settings. Without a client, reviews and kicks answer 404 and there is no /mcp.
+	SignIn auth.Config
 	// KicksPerDay (RESULTS_KICKS_PER_DAY) is how often one set can be kicked in a UTC day. 0: three times.
 	KicksPerDay int
 }
@@ -183,16 +184,18 @@ func New(store *db.Store, syncer *reviewsync.Syncer, orgs []string, cfg Config) 
 		publicURL:        cfg.PublicURL,
 		risk:             risk,
 		chunkResults:     cfg.ChunkResultsDir,
-		resultsToken:     strings.TrimSpace(cfg.ResultsAPIToken),
-		kickToken:        strings.TrimSpace(cfg.ResultsKickToken),
+		queueToken:       strings.TrimSpace(cfg.ResultsAPIToken),
 		kicksPerDay:      cfg.KicksPerDay,
 	}
 	if s.kicksPerDay <= 0 {
 		s.kicksPerDay = 3
 	}
-	if s.kickToken != "" && s.kickToken == s.resultsToken {
-		log.Printf("RESULTS_KICK_TOKEN is the same as RESULTS_API_TOKEN, which would let every reader start reviews: no kicks are taken")
-		s.kickToken = ""
+	if why := cfg.SignIn.Off(); why != "" {
+		log.Printf("sign-in is off: %s; no review is served and no kick is taken", why)
+	} else if a, err := auth.New(store, cfg.SignIn); err != nil {
+		log.Printf("sign-in is off: %v; no review is served and no kick is taken", err)
+	} else {
+		s.auth = a
 	}
 	if cfg.PostedFile != "" || !cfg.PostedSince.IsZero() || cfg.ReviewsChannel != "" {
 		// A start date with no source is a gate with nothing in it: load fails and nothing is planned.
@@ -373,11 +376,17 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/sync", s.handleSync)
 	s.mux.HandleFunc("GET /api/sync/status", s.handleSyncStatus)
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/chunks", s.handlePRChunks) // public, like "/"
-	s.mux.HandleFunc("GET /api/sets", s.resultsAuth(s.handleSets))
-	s.mux.HandleFunc("GET /api/sets/{id}", s.resultsAuth(s.handleSetReview))
-	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/review", s.resultsAuth(s.handlePRReview))
-	s.mux.HandleFunc("POST /api/sets/{id}/kick", s.kickAuth(s.handleKickSet))
-	s.mux.HandleFunc("POST /api/prs/{owner}/{repo}/{number}/kick", s.kickAuth(s.handleKickPR))
+	s.mux.HandleFunc("GET /api/sets", s.queueAccess(s.handleSets))
+	s.mux.HandleFunc("GET /api/sets/{id}", s.reviewAccess(s.handleSetReview))
+	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/review", s.reviewAccess(s.handlePRReview))
+	s.mux.HandleFunc("POST /api/sets/{id}/kick", s.kickAccess(s.handleKickSet))
+	s.mux.HandleFunc("POST /api/prs/{owner}/{repo}/{number}/kick", s.kickAccess(s.handleKickPR))
+	if s.auth != nil {
+		s.auth.Routes(s.mux)
+		for _, method := range []string{"GET", "POST", "DELETE"} {
+			s.mux.HandleFunc(method+" "+auth.MCPPath, s.handleMCP)
+		}
+	}
 
 	// Admin routes
 	s.mux.HandleFunc("GET /admin", s.handleAdmin)

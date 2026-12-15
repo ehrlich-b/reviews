@@ -1,46 +1,21 @@
 package server
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/results"
 	"github.com/ehrlich-b/reviews/internal/sets"
 )
-
-// kickAuth guards the kick routes with RESULTS_KICK_TOKEN: a kick spends money, so reading isn't enough.
-func (s *Server) kickAuth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if s.kickToken == "" || s.resultsToken == "" || s.chunkResults == "" {
-			jsonError(w, http.StatusNotFound, "kicks are not configured")
-			return
-		}
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		is := func(want string) bool { // hashed to equal lengths, so the comparison takes the same time
-			a, b := sha256.Sum256([]byte(strings.TrimSpace(token))), sha256.Sum256([]byte(want))
-			return subtle.ConstantTimeCompare(a[:], b[:]) == 1 && strings.EqualFold(scheme, "Bearer")
-		}
-		switch {
-		case is(s.kickToken):
-			next(w, r)
-		case is(s.resultsToken):
-			jsonError(w, http.StatusForbidden, "this token only reads; a kick needs the kick token")
-		default:
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			jsonError(w, http.StatusUnauthorized, "want Authorization: Bearer <kick token>")
-		}
-	}
-}
 
 // upcoming is what is known about the reviews to come, for one request.
 type upcoming struct {
@@ -181,13 +156,18 @@ func (s *Server) handleKickPR(w http.ResponseWriter, r *http.Request) {
 
 // kick asks for a review of the set find picks. It starts nothing itself: the scheduler reads the kick from the queue.
 func (s *Server) kick(w http.ResponseWriter, r *http.Request, what string, find func([]sets.Set) (sets.Set, bool)) {
+	by := signedInAs(r)
+	// The person is the one who signed in. A body that names someone else is refused, not ignored: its sender expects that name.
 	var body struct {
 		By string `json:"by"`
 	}
 	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
-	body.By = strings.TrimSpace(body.By)
-	if err != nil || body.By == "" || len(body.By) > 200 || strings.ContainsFunc(body.By, unicode.IsControl) {
-		jsonError(w, http.StatusBadRequest, `want a body like {"by": "alice"}`)
+	if err != nil && !errors.Is(err, io.EOF) {
+		jsonError(w, http.StatusBadRequest, "want no body, or a JSON object")
+		return
+	}
+	if body.By = strings.TrimSpace(body.By); by == "" || (body.By != "" && !strings.EqualFold(body.By, by)) {
+		jsonError(w, http.StatusBadRequest, "a kick is recorded under whoever is signed in: leave \"by\" out")
 		return
 	}
 	s.kickMu.Lock()
@@ -219,22 +199,22 @@ func (s *Server) kick(w http.ResponseWriter, r *http.Request, what string, find 
 		s.resultsError(w, what, err)
 		return
 	}
-	answer := func(code int, msg string) {
+	answer := func(code int, outcome, msg string) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(code)
-		out := map[string]any{"schema_version": 1, "id": set.ID, "revision": set.Revision, "review": q.Review, "next": q.Next}
+		out := map[string]any{"schema_version": 1, "id": set.ID, "revision": set.Revision, "review": q.Review, "next": q.Next, "outcome": outcome}
 		if msg != "" {
 			out["error"] = msg
 		}
 		json.NewEncoder(w).Encode(out)
 	}
 	if q.Review.Status == results.Done && !q.Review.Stale {
-		answer(http.StatusOK, "")
+		answer(http.StatusOK, "current", "")
 		return
 	}
 	if q.Next.State == results.Running || q.Next.KickedAt != nil {
-		answer(http.StatusAccepted, "")
+		answer(http.StatusAccepted, "already_coming", "")
 		return
 	}
 	today := 0
@@ -245,10 +225,10 @@ func (s *Server) kick(w http.ResponseWriter, r *http.Request, what string, find 
 	}
 	if today >= s.kicksPerDay {
 		w.Header().Set("Retry-After", strconv.Itoa(int(utcDay(now).Add(24*time.Hour).Sub(now).Seconds())+1))
-		answer(http.StatusTooManyRequests, fmt.Sprintf("this set was kicked %d times today, which is the limit; it resets at 00:00 UTC", today))
+		answer(http.StatusTooManyRequests, "limit", fmt.Sprintf("this set was kicked %d times today, which is the limit; it resets at 00:00 UTC", today))
 		return
 	}
-	k := db.Kick{SetID: set.ID, By: body.By, At: now.UTC().Truncate(time.Millisecond)}
+	k := db.Kick{SetID: set.ID, By: by, At: now.UTC().Truncate(time.Millisecond)}
 	for _, t := range set.Targets {
 		k.PRs = append(k.PRs, t.Key())
 	}
@@ -256,13 +236,13 @@ func (s *Server) kick(w http.ResponseWriter, r *http.Request, what string, find 
 		s.resultsError(w, what, err)
 		return
 	}
-	log.Printf("kick: set %s at %s by %q (%d of %d today)", set.ID, set.Revision, body.By, today+1, s.kicksPerDay)
+	log.Printf("kick: set %s at %s by %q (%d of %d today)", set.ID, set.Revision, by, today+1, s.kicksPerDay)
 	coming.open[set.ID] = k.At
 	if q, err = coming.state(store, set, heads); err != nil {
 		s.resultsError(w, what, err)
 		return
 	}
-	answer(http.StatusAccepted, "")
+	answer(http.StatusAccepted, "accepted", "")
 }
 
 func utcDay(t time.Time) time.Time { return t.UTC().Truncate(24 * time.Hour) }
