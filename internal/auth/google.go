@@ -516,5 +516,6 @@ func localPath(next string) bool {
 	if err != nil || len(next) > 2800 || u.Scheme != "" || u.Host != "" || u.User != nil || strings.ContainsAny(next, "\\\r\n\t") {
 		return false
 	}
-	return strings.HasPrefix(next, authorizePath+"?") || strings.HasPrefix(next, "/api/sets") || strings.HasPrefix(next, "/api/prs/")
+	return strings.HasPrefix(next, authorizePath+"?") || strings.HasPrefix(next, "/api/sets") || strings.HasPrefix(next, "/api/prs/") ||
+		u.Path == "/admin" || strings.HasPrefix(next, "/admin/")
 }

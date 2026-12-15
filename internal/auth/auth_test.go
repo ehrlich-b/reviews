@@ -450,9 +450,15 @@ func TestTheCallbackBelongsToOneBrowser(t *testing.T) {
 
 func TestSignInReturnsOnlyHere(t *testing.T) {
 	s := newSite(t)
-	for _, next := range []string{"", "https://evil.example", "//evil.example", "/\\evil.example", "/", "/admin", "/auth/google/login", "/oauth/authorize", "/api/sets\\@evil", "javascript:alert(1)", "/api/sets?" + strings.Repeat("a", 3000)} {
+	for _, next := range []string{"", "https://evil.example", "//evil.example", "/\\evil.example", "/", "/administrator", "//admin", "/auth/google/login", "/oauth/authorize", "/api/sets\\@evil", "javascript:alert(1)", "/api/sets?" + strings.Repeat("a", 3000)} {
 		if code, _, _ := s.get(loginPath + "?next=" + url.QueryEscape(next)); code != 400 {
 			t.Errorf("%.40q: %d", next, code)
+		}
+	}
+	for _, next := range []string{"/admin", "/admin?x=1", "/admin/nag-plan", "/api/sets/ABC-123?format=md", "/api/prs/acme/web/17/review"} {
+		s.newBrowser()
+		if code, to, _ := s.signIn(loginPath+"?next="+url.QueryEscape(next), "alice"); code != 302 || to != next {
+			t.Errorf("%q: %d, back at %q", next, code, to)
 		}
 	}
 }
