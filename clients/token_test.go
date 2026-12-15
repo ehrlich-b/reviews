@@ -91,7 +91,7 @@ func TestReviewsToken(t *testing.T) {
 	later := func(d time.Duration) { mu.Lock(); skew += d; mu.Unlock() }
 	now := func() time.Time { mu.Lock(); defer mu.Unlock(); return time.Now().Add(skew) }
 	google.Now = now
-	refreshes := 0
+	refreshes, lose := 0, false
 	site := httptest.NewUnstartedServer(nil)
 	here := "http://" + site.Listener.Addr().String()
 	srv := server.New(store, nil, []string{"acme"}, server.Config{ChunkResultsDir: "../testdata/sample/results", SignIn: auth.Config{
@@ -103,7 +103,13 @@ func TestReviewsToken(t *testing.T) {
 			if bytes.Contains(raw, []byte("grant_type=refresh_token")) {
 				mu.Lock()
 				refreshes++
+				lost := lose
+				lose = false
 				mu.Unlock()
+				if lost { // the service did it and the answer never arrives
+					srv.ServeHTTP(httptest.NewRecorder(), r)
+					panic(http.ErrAbortHandler)
+				}
 			}
 		}
 		srv.ServeHTTP(w, r)
@@ -171,9 +177,22 @@ func TestReviewsToken(t *testing.T) {
 	if code, out, said := signIn("alice", "deny"); code != 3 || out != "" || !strings.Contains(said, "not signed in") {
 		t.Fatalf("refused: %d %q %q", code, out, said)
 	}
+	// While someone's sign-in is open, a script that can't sign in doesn't wait for it.
+	open, _, errs := start()
+	if _, err := errs.ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, said := run("--no-login"); code != 3 || out != "" || !strings.Contains(said, "another reviews-token") {
+		t.Errorf("behind an open sign-in: %d %q %q", code, out, said)
+	}
+	open.Process.Kill()
+	open.Wait()
 	code, first, said := signIn("alice", "approve")
 	if code != 0 || !regexp.MustCompile(`^rva_[A-Za-z0-9_-]+\n$`).MatchString(first) || works(first) != 200 {
 		t.Fatalf("%d %q %q", code, first, said)
+	}
+	if !strings.Contains(said, "Signed in as alice@example.com.") {
+		t.Errorf("it doesn't say whose sign-in it is: %s", said)
 	}
 	if strings.Contains(said, "rva_") || strings.Contains(said, "rvr_") {
 		t.Errorf("a token is in the messages: %s", said)
@@ -217,6 +236,15 @@ func TestReviewsToken(t *testing.T) {
 		t.Errorf("%d refreshes, want 1", refreshes)
 	}
 
+	// The answer to a refresh is lost: asked again at once, so the sign-in outlives it.
+	expire(t, kept[0])
+	mu.Lock()
+	lose = true
+	mu.Unlock()
+	if code, out, said := run("--no-login"); code != 0 || works(out) != 200 {
+		t.Errorf("a lost answer: %d %q", code, said)
+	}
+
 	// Google is away: the sign-in is kept for later.
 	later(25 * time.Hour)
 	expire(t, kept[0])
@@ -249,6 +277,14 @@ func TestReviewsToken(t *testing.T) {
 	}
 	if code, _, _ := run("--no-login"); code != 3 {
 		t.Errorf("after signing out: %d", code)
+	}
+	for _, raw := range []string{"", "[]", `{"access":"rva_x","refresh":"rvr_x","expires":"soon"}`, `{"access":7,"expires":9e99}`} {
+		if err := os.WriteFile(kept[0], []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, said := run("--no-login"); code != 3 || out != "" || strings.Contains(said, "Traceback") {
+			t.Errorf("a damaged file %q: %d %q %q", raw, code, out, said)
+		}
 	}
 }
 

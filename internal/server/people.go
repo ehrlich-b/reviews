@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -215,7 +216,7 @@ func (s *Server) handleAdminPeople(w http.ResponseWriter, r *http.Request) {
 var (
 	loginRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$`)
 	slackIDRe = regexp.MustCompile(`^[UW][A-Z0-9]{6,}$`)
-	emailRe   = regexp.MustCompile(`^[^@\s<>"',;]+@[^@\s<>"',;]+$`)
+	emailRe   = regexp.MustCompile(`^[^@\s<>",;]+@[^@\s<>",;]+$`)
 )
 
 // handleAdminSetPerson ties a GitHub login, an email and a Slack account together, and puts the person on a team when one is
@@ -256,6 +257,8 @@ func (s *Server) handleAdminSetPerson(w http.ResponseWriter, r *http.Request) {
 		log.Printf("admin person: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
+	s.peopleMu.Lock()
+	defer s.peopleMu.Unlock()
 	people, err := s.people()
 	if err != nil {
 		fail(err)
@@ -266,16 +269,19 @@ func (s *Server) handleAdminSetPerson(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	// GitHub ignores case in a login and this database doesn't, so a login keeps the spelling it has here.
+	// GitHub ignores case in a login and the nag doesn't, so the spelling is the one on their PRs, else the one here already.
 	in.Login = stats.Canonical(in.Login)
+	onPRs := false
 	for _, k := range known {
 		if sameLogin(k, in.Login) {
-			in.Login = stats.Canonical(k)
+			in.Login, onPRs = stats.Canonical(k), true
 		}
 	}
 	for _, p := range people {
 		if sameLogin(p.Login, in.Login) {
-			in.Login = p.Login
+			if !onPRs {
+				in.Login = p.Login
+			}
 			if p.Fixed && p.SlackID != in.SlackID {
 				http.Error(w, "SLACK_MAPPINGS in the site's settings gives "+p.Login+" another Slack account: change it there", http.StatusConflict)
 				return
@@ -299,8 +305,13 @@ func (s *Server) handleAdminSetPerson(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	stored, err := s.storedAs(in.Login)
+	if err != nil {
+		fail(err)
+		return
+	}
 	if err := s.store.SetIdentity(db.Identity{Login: in.Login, Email: in.Email, SlackUserID: in.SlackID, Timezone: in.Timezone},
-		in.Team, signedInAs(r), time.Now()); err != nil {
+		stored, in.Team, signedInAs(r), time.Now()); err != nil {
 		fail(err)
 		return
 	}
@@ -311,13 +322,15 @@ func (s *Server) handleAdminSetPerson(w http.ResponseWriter, r *http.Request) {
 // handleAdminRemovePerson forgets a person who is on no team.
 func (s *Server) handleAdminRemovePerson(w http.ResponseWriter, r *http.Request) {
 	login := r.URL.Query().Get("login")
+	s.peopleMu.Lock()
+	defer s.peopleMu.Unlock()
 	people, err := s.people()
 	if err != nil {
 		log.Printf("admin person: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	i := slices.IndexFunc(people, func(p personRow) bool { return strings.EqualFold(p.Login, login) })
+	i := slices.IndexFunc(people, func(p personRow) bool { return sameLogin(p.Login, login) })
 	if i < 0 {
 		http.Error(w, "nobody has that login here", http.StatusNotFound)
 		return
@@ -326,12 +339,42 @@ func (s *Server) handleAdminRemovePerson(w http.ResponseWriter, r *http.Request)
 		http.Error(w, people[i].Login+" is on "+strings.Join(people[i].Teams, ", ")+": take them off first", http.StatusConflict)
 		return
 	}
-	if err := s.store.RemoveIdentity(people[i].Login); err != nil {
+	stored, err := s.storedAs(people[i].Login)
+	if err == nil {
+		err = s.store.RemoveIdentity(stored)
+	}
+	if err != nil {
 		log.Printf("admin person: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// storedAs is every way a person's login is written in the database: another case, or a login from before a rename.
+func (s *Server) storedAs(login string) ([]string, error) {
+	emails, err := s.store.Emails()
+	if err != nil {
+		return nil, err
+	}
+	mapped, err := s.store.ListSlackMappings()
+	if err != nil {
+		return nil, err
+	}
+	teams, err := s.store.ListTeamMemberships()
+	if err != nil {
+		return nil, err
+	}
+	all := slices.Collect(maps.Keys(emails))
+	for _, m := range mapped {
+		all = append(all, m.GithubUsername)
+	}
+	for _, ms := range teams {
+		all = append(all, ms...)
+	}
+	all = slices.DeleteFunc(all, func(l string) bool { return !sameLogin(l, login) })
+	slices.Sort(all)
+	return slices.Compact(all), nil
 }
 
 // complete is the person a login is, or why it can't go on a team yet.

@@ -86,7 +86,7 @@ func SignIn(store *db.Store, email, token string) error {
 	if err := store.CreateTeam("sample"); err != nil {
 		return fmt.Errorf("sample: %w", err)
 	}
-	if err := store.SetIdentity(db.Identity{Login: login, Email: email, SlackUserID: "U1000001", Timezone: "America/New_York"}, "sample", "sample", now); err != nil {
+	if err := store.SetIdentity(db.Identity{Login: login, Email: email, SlackUserID: "U1000001", Timezone: "America/New_York"}, nil, "sample", "sample", now); err != nil {
 		return fmt.Errorf("sample: %w", err)
 	}
 	if err := store.SavePerson(db.AuthPerson{Sub: "sample " + email, Email: email, ConfirmedAt: now}); err != nil {

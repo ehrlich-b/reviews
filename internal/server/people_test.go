@@ -2,17 +2,21 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/ehrlich-b/reviews/internal/auth"
 	"github.com/ehrlich-b/reviews/internal/db"
 	"github.com/ehrlich-b/reviews/internal/nag"
+	"github.com/ehrlich-b/reviews/internal/stats"
 )
 
 const root = "root@example.com"
@@ -228,4 +232,114 @@ func TestLinkKey(t *testing.T) {
 	if key("set") != "set" || len(key("")) != 64 || key("") != key("") {
 		t.Errorf("%q %q %q", key("set"), key(""), key(""))
 	}
+}
+
+// Being on a team is what lets a person in, so deleting the team must end it on every connection of the pool.
+func TestDeletingATeamEndsItsMembersAccess(t *testing.T) {
+	s, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	bob := cookieOf(t, s, "bob@example.com")
+	adminCookie(t, s)
+	for i := range 10 {
+		team := fmt.Sprintf("t%d", i)
+		if err := store.CreateTeam(team); err != nil {
+			t.Fatal(err)
+		}
+		if code, why := admin(t, s, "POST", "/api/admin/person", person("bob", "bob@example.com", "U1000002", team)); code != 204 || reads(s, bob) != 200 {
+			t.Fatalf("on %s: %d %s, reads %d", team, code, why, reads(s, bob))
+		}
+		var wg sync.WaitGroup
+		for range 8 { // page loads at once open more connections
+			wg.Go(func() { s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)) })
+		}
+		wg.Wait()
+		if code, why := admin(t, s, "DELETE", "/api/admin/team?name="+team, nil); code != 204 || reads(s, bob) != 401 {
+			t.Fatalf("after deleting %s: %d %s, reads %d", team, code, why, reads(s, bob))
+		}
+	}
+}
+
+// A login has one person behind it, however it is written: another case, or the name from before a rename on GitHub.
+func TestOnePersonUnderEverySpelling(t *testing.T) {
+	setup := func(t *testing.T) (*Server, *db.Store, func(want int, method, path string, body any)) {
+		s, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+		return s, store, func(want int, method, path string, body any) {
+			t.Helper()
+			if code, why := admin(t, s, method, path, body); code != want {
+				t.Errorf("%s %s: %d, want %d: %s", method, path, code, want, why)
+			}
+		}
+	}
+	renamed := func(t *testing.T) {
+		stats.Aliases["bob-old"] = "bob"
+		t.Cleanup(func() { delete(stats.Aliases, "bob-old") })
+	}
+	t.Run("renamed later", func(t *testing.T) {
+		s, store, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("bob-old", "bob@example.com", "U1000002", "sample"))
+		renamed(t)
+		do(204, "POST", "/api/admin/person", person("bob", "bob@example.com", "U1000003", ""))
+		do(204, "POST", "/api/admin/person", person("bob", "bob.new@example.com", "U1000003", "sample"))
+		if a, b := reads(s, cookieOf(t, s, "bob@example.com")), reads(s, cookieOf(t, s, "bob.new@example.com")); a != 401 || b != 200 {
+			t.Errorf("the old email reads %d, the new one %d", a, b)
+		}
+		if teams, _ := store.ListTeamMemberships(); !slices.Equal(teams["sample"], []string{"alice", "bob"}) {
+			t.Errorf("on the team: %v", teams)
+		}
+	})
+	t.Run("forgotten after a rename", func(t *testing.T) {
+		_, store, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("bob-old", "bob@example.com", "U1000002", ""))
+		renamed(t)
+		do(204, "DELETE", "/api/admin/person?login=bob", nil)
+		if login, _ := store.LoginOf("bob@example.com"); login != "" {
+			t.Errorf("the email is still %s's", login)
+		}
+	})
+	t.Run("the old name in another case", func(t *testing.T) {
+		_, store, do := setup(t)
+		renamed(t)
+		do(204, "POST", "/api/admin/person", person("bob", "bob@example.com", "U1000002", "sample"))
+		do(204, "POST", "/api/admin/person", person("Bob-Old", "bob@example.com", "U1000003", "sample"))
+		if e, _ := store.Emails(); len(e) != 2 || e["bob"] != "bob@example.com" {
+			t.Errorf("emails: %v", e)
+		}
+	})
+	t.Run("Slack under the name on the PRs", func(t *testing.T) {
+		s, store, do := setup(t)
+		store.AddKnownAuthor("bob")
+		store.AddTeamMembership("sample", "BOB")
+		store.SetSlackMapping("Bob", "U1000002", "UTC")
+		do(204, "POST", "/api/admin/person", person("boB", "bob@example.com", "U1000009", ""))
+		np, err := s.nagPeople()
+		if err != nil || np["bob"].SlackID != "U1000009" || np["Bob"].SlackID != "" {
+			t.Errorf("DMs go to %v, %v", np, err)
+		}
+		do(404, "DELETE", "/api/admin/team/member?team=sample&user=carol", nil)
+		do(204, "DELETE", "/api/admin/team/member?team=sample&user=BOB", nil)
+		if got := reads(s, cookieOf(t, s, "bob@example.com")); got != 401 {
+			t.Errorf("off the team bob reads %d", got)
+		}
+	})
+	t.Run("an apostrophe", func(t *testing.T) {
+		_, _, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("mob", "m.o'brien@example.com", "U1000002", "sample"))
+	})
+	t.Run("two admins at once", func(t *testing.T) {
+		s, _, _ := setup(t)
+		adminCookie(t, s)
+		for i := range 10 {
+			codes := make([]int, 2)
+			var wg sync.WaitGroup
+			for j := range codes {
+				wg.Go(func() {
+					l := fmt.Sprintf("p%d-%d", i, j)
+					codes[j], _ = admin(t, s, "POST", "/api/admin/person", person(l, l+"@example.com", fmt.Sprintf("U2%06d", i), ""))
+				})
+			}
+			wg.Wait()
+			if slices.Sort(codes); !slices.Equal(codes, []int{204, 409}) {
+				t.Errorf("one Slack account for two people: %v", codes)
+			}
+		}
+	})
 }

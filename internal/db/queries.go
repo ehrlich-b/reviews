@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -341,10 +342,14 @@ func (s *Store) AddTeamMembership(team, username string) error {
 	return nil
 }
 
+// RemoveTeamMembership takes a login off a team, in any case. It is sql.ErrNoRows when the login wasn't on it.
 func (s *Store) RemoveTeamMembership(team, username string) error {
-	_, err := s.db.Exec("DELETE FROM team_memberships WHERE team_name = ? AND username = ?", team, username)
+	res, err := s.db.Exec("DELETE FROM team_memberships WHERE team_name = ? AND username = ? COLLATE NOCASE", team, username)
 	if err != nil {
 		return fmt.Errorf("remove team membership: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return fmt.Errorf("remove team membership: %w", errors.Join(err, sql.ErrNoRows))
 	}
 	return nil
 }

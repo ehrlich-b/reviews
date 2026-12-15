@@ -139,7 +139,7 @@ func serveCmd() {
 			Domain: os.Getenv("ALLOWED_EMAIL_DOMAIN"), PublicURL: os.Getenv("PUBLIC_URL"), Issuer: os.Getenv("GOOGLE_ISSUER")},
 	}
 	if os.Getenv("ADMIN_TOKEN") != "" {
-		log.Printf("ADMIN_TOKEN is no longer used: admins sign in with Google, and ADMIN_EMAILS says who they are")
+		log.Printf("ADMIN_TOKEN is no longer used: admins sign in with Google, and ADMIN_EMAILS says who they are. It signed the links in DMs too: set NAG_LINK_KEY to its value to keep the ones already sent working")
 	}
 	if os.Getenv("RESULTS_KICK_TOKEN") != "" {
 		log.Printf("RESULTS_KICK_TOKEN is no longer used: people kick reviews by signing in")

@@ -3,7 +3,7 @@
 
     curl -H "Authorization: Bearer $(reviews-token)" "$REVIEWS_URL/api/sets"
 
-    reviews-token              print a token that works for at least a minute
+    reviews-token              print a token, good for at least a minute
     reviews-token --no-login   the same, but exit 3 when a person has to sign in (for cron and the like)
     reviews-token --logout     end this computer's sign-in
 
@@ -16,6 +16,7 @@ import base64
 import fcntl
 import hashlib
 import html
+import http.client
 import http.server
 import json
 import os
@@ -34,6 +35,9 @@ import urllib.request
 SPARE = 60  # seconds a printed token still has, at least
 SIGN_IN_WAIT = 300
 NEEDS_LOGIN = 3
+# The service takes a used refresh token again for 30 seconds, in case its answer got lost. Both tries fit in that.
+REFRESH = {"tries": 2, "timeout": 12}
+LOCK_WAIT = 5  # seconds --no-login waits for another run to finish
 # The port is added at each sign-in: the service takes any port on this address.
 CALLBACK = ("http://127.0.0.1", "/callback")
 
@@ -60,22 +64,24 @@ def base_url():
     return raw
 
 
-def post(url, body, kind):
+def post(url, body, kind, tries=1, timeout=30):
     """The service's JSON answer. Refused when it turned the request down; anything else that fails stops the program."""
     req = urllib.request.Request(url, data=body, headers={"Content-Type": kind, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
     except urllib.error.HTTPError as e:
         try:
             said = json.loads(e.read())
             why = said.get("error_description") or said.get("error")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, OSError, http.client.HTTPException):
             why = None
         if e.code in (400, 401) and why:
             raise Refused(why)
         stop(f"{url} answered {e.code}{': ' + why if why else ''}")
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
+        if tries > 1:
+            return post(url, body, kind, tries - 1, timeout)
         stop(f"can't reach {url}: {getattr(e, 'reason', e)} (is the VPN on?)")
     try:
         return json.loads(raw) if raw else {}
@@ -83,20 +89,23 @@ def post(url, body, kind):
         stop(f"{url} didn't answer with JSON: its sign-in may be off")
 
 
-def form(url, **fields):
-    return post(url, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded")
+def form(url, fields, **how):
+    return post(url, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded", **how)
 
 
 class State:
     """What is kept between runs. Whoever holds it has the lock, so two scripts never refresh or sign in at once."""
 
-    def __init__(self, base):
+    def __init__(self, base, wait=None):
         root = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
         self.dir = os.path.join(root, "reviews-token")
         os.makedirs(self.dir, mode=0o700, exist_ok=True)
         self.path = os.path.join(self.dir, urllib.parse.quote(urllib.parse.urlsplit(base).netloc, safe="") + ".json")
         self.lock = os.open(self.path + ".lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        if wait is None:
+            fcntl.flock(self.lock, fcntl.LOCK_EX)
+        else:
+            self.lock_within(wait)
         try:
             with open(self.path) as f:
                 self.data = json.load(f)
@@ -104,6 +113,19 @@ class State:
             self.data = {}
         if not isinstance(self.data, dict):
             self.data = {}
+        # A damaged value counts as missing.
+        self.data = {k: v for k, v in self.data.items() if isinstance(v, (int, float) if k == "expires" else str)}
+
+    def lock_within(self, seconds):
+        until = time.monotonic() + seconds
+        while True:
+            try:
+                fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if time.monotonic() > until:
+                    stop("another reviews-token on this computer is waiting for someone to sign in", NEEDS_LOGIN)
+                time.sleep(0.1)
 
     def save(self, **new):
         self.data = {k: v for k, v in {**self.data, **new}.items() if v is not None}
@@ -219,12 +241,14 @@ def sign_in(base, state):
     if "code" not in got:
         stop(f"not signed in: {got['error']}", NEEDS_LOGIN)
     try:
-        answer = form(base + "/oauth/token", grant_type="authorization_code", code=got["code"], redirect_uri=redirect,
-                      client_id=client, code_verifier=verifier)
+        answer = form(base + "/oauth/token", {"grant_type": "authorization_code", "code": got["code"], "redirect_uri": redirect,
+                                              "client_id": client, "code_verifier": verifier})
     except Refused as e:
         stop(f"not signed in: {e}", NEEDS_LOGIN)
     state.save(client=client)
     state.keep(answer)
+    if answer.get("email"):
+        say(f"Signed in as {answer['email']}.")
 
 
 def main():
@@ -233,12 +257,12 @@ def main():
     p.add_argument("--logout", action="store_true", help="end this computer's sign-in")
     args = p.parse_args()
     base = base_url()
-    state = State(base)
+    state = State(base, LOCK_WAIT if args.no_login else None)
     have = state.data
 
     if args.logout:
         if have.get("refresh"):
-            form(base + "/oauth/revoke", token=have["refresh"], client_id=have.get("client", ""))
+            form(base + "/oauth/revoke", {"token": have["refresh"], "client_id": have.get("client", "")})
         state.save(access=None, refresh=None, expires=None)
         return
 
@@ -247,8 +271,8 @@ def main():
             if not have.get("refresh"):
                 raise Refused("nobody has signed in on this computer")
             # A refresh token works once. The new one is stored before anything is printed.
-            state.keep(form(base + "/oauth/token", grant_type="refresh_token", refresh_token=have["refresh"],
-                            client_id=have.get("client", "")))
+            state.keep(form(base + "/oauth/token", {"grant_type": "refresh_token", "refresh_token": have["refresh"],
+                                                    "client_id": have.get("client", "")}, **REFRESH))
         except Refused as e:
             if args.no_login:
                 stop(f"{e}. Run reviews-token without --no-login to sign in.", NEEDS_LOGIN)

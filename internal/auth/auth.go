@@ -53,8 +53,7 @@ type Config struct {
 	PublicURL    string // PUBLIC_URL: where people reach the service
 	Issuer       string // GOOGLE_ISSUER; empty is Google. Another one is for tests.
 	Now          func() time.Time
-	// Allowed says whether someone of the domain may come in. It is asked on every request, so a no counts at once. Nil lets
-	// in the whole domain.
+	// Allowed says whether someone of the domain may come in. It is asked on every request, so a no counts at once. Required.
 	Allowed func(email string) (bool, error)
 }
 
@@ -104,6 +103,9 @@ type Auth struct {
 func New(store *db.Store, c Config) (*Auth, error) {
 	if why := c.Off(); why != "" {
 		return nil, errors.New(why)
+	}
+	if c.Allowed == nil {
+		return nil, errors.New("Config.Allowed is missing")
 	}
 	base, err := origin(c.PublicURL)
 	if err != nil {
@@ -242,9 +244,6 @@ func (a *Auth) letIn(email string) (bool, error) {
 	if !a.InDomain(email) {
 		return false, nil
 	}
-	if a.allow == nil {
-		return true, nil
-	}
 	in, err := a.allow(email)
 	if err != nil {
 		return false, fmt.Errorf("may %q come in: %w", email, err)
@@ -342,7 +341,11 @@ func origin(raw string) (string, error) {
 	if !secureURL(raw) {
 		return "", errors.New("must be https")
 	}
-	return strings.ToLower(u.Scheme + "://" + u.Host), nil
+	host := strings.ToLower(u.Host)
+	if port := u.Port(); (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		host = strings.TrimSuffix(host, ":"+port) // as a browser writes it
+	}
+	return strings.ToLower(u.Scheme) + "://" + host, nil
 }
 
 // secureURL is an https URL, or an http one on this machine.

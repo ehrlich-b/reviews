@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -56,6 +57,7 @@ type Server struct {
 	queueToken       string                // RESULTS_API_TOKEN: the scheduler's, which only lists the sets
 	auth             *auth.Auth            // nil: sign-in is off, so nobody reads a review or kicks
 	kicksPerDay      int                   // RESULTS_KICKS_PER_DAY
+	peopleMu         gosync.Mutex          // one change to people at a time, so two can't both take the last free email or Slack account
 	kickMu           gosync.Mutex          // one kick at a time, so two can't both be the last one allowed
 
 	syncMu           gosync.Mutex
@@ -524,6 +526,8 @@ func (s *Server) handleAdminAddMember(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", 400)
 		return
 	}
+	s.peopleMu.Lock()
+	defer s.peopleMu.Unlock()
 	p, err := s.complete(body.Username)
 	if errors.Is(err, errIncomplete) {
 		http.Error(w, err.Error(), http.StatusConflict)
@@ -547,7 +551,10 @@ func (s *Server) handleAdminRemoveMember(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "bad request", 400)
 		return
 	}
-	if err := s.store.RemoveTeamMembership(team, user); err != nil {
+	if err := s.store.RemoveTeamMembership(team, user); errors.Is(err, sql.ErrNoRows) {
+		http.Error(w, user+" is not on "+team, http.StatusNotFound)
+		return
+	} else if err != nil {
 		log.Printf("remove team member: %v", err)
 		http.Error(w, "internal error", 500)
 		return

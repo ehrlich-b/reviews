@@ -387,6 +387,7 @@ func (a *Auth) tradeCode(w http.ResponseWriter, r *http.Request, form url.Values
 		a.storeError(w, err, "the code has expired or was used already")
 		return
 	}
+	answer["email"] = p.Email // so a program can say whose sign-in it got
 	writeJSON(w, http.StatusOK, answer)
 }
 

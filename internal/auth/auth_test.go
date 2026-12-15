@@ -55,7 +55,8 @@ func newSite(t *testing.T) *site {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }))
 	t.Cleanup(srv.Close)
 	s.url = srv.URL
-	s.config = Config{ClientID: "client", ClientSecret: "secret", Domain: "example.com", PublicURL: srv.URL, Issuer: provider.URL, Now: s.now}
+	s.config = Config{ClientID: "client", ClientSecret: "secret", Domain: "example.com", PublicURL: srv.URL, Issuer: provider.URL, Now: s.now,
+		Allowed: func(string) (bool, error) { return true, nil }}
 	s.restart()
 	s.newBrowser()
 	return s

@@ -52,6 +52,9 @@ Ask it for a token before each request: one lasts 30 minutes, and a stored one t
 run at the same time share the sign-in. `reviews-token --no-login` never opens a browser and exits 3 when a person is
 needed. On a computer without a browser, open the address it prints on your own and paste back the one you end on.
 
+If the service answers 401 to a token it just printed, the sign-in was ended in the meantime, say because the person was off
+their team for a while: run `reviews-token --logout`, then sign in again.
+
 ## Sign-in
 
 The service is an OAuth 2.1 authorization server for its own MCP endpoint, `/mcp`, and the same tokens work on the routes
@@ -65,7 +68,7 @@ does all of this by itself:
    localhost any port will do. A host in another alphabet must be written as `xn--`. Errors in the request go back to an
    app on localhost; for any other address they are shown to the person.
 3. `POST /oauth/token`. An access token lasts 30 minutes. A refresh token works once, and lasts 30 days from the last
-   refresh. `resource` may be left out everywhere.
+   refresh. `resource` may be left out everywhere. The answer to a code also has the person's `email`.
 
 - Every request checks that the person is still on a team, or an admin. Nobody off the teams gets past the sign-in.
 - Every refresh asks Google whether the account still exists and is in the allowed domain, and so does a browser's session

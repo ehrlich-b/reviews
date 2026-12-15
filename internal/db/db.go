@@ -31,10 +31,13 @@ func Open(dsn string) (*Store, error) {
 
 	// Every pooled connection waits up to busyTimeoutMS for another writer's lock instead of failing at once with
 	// SQLITE_BUSY: the sync, the nag tick and the #reviews reader each write on their own schedule.
+	// Foreign keys are off on a new connection, so every one of them must turn them on: deleting a team takes its members
+	// with it, and being on a team is what lets a person in.
 	open := dsn
 	if !strings.Contains(open, "?") {
 		open += fmt.Sprintf("?_pragma=busy_timeout(%d)", busyTimeoutMS)
 	}
+	open += "&_pragma=foreign_keys(1)"
 	db, err := sql.Open("sqlite", open)
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)
@@ -42,10 +45,6 @@ func Open(dsn string) (*Store, error) {
 	if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("set WAL mode: %w", err)
-	}
-	if _, err := db.Exec("PRAGMA foreign_keys=ON"); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("enable foreign keys: %w", err)
 	}
 	s := &Store{db: db}
 	if err := s.migrate(); err != nil {

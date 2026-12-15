@@ -16,13 +16,28 @@ type SignInRequest struct {
 	At    time.Time
 }
 
-// SetIdentity stores who a login is and, with a team, puts them on it: all of it or nothing. by is the admin's email.
-func (s *Store) SetIdentity(p Identity, team, by string, now time.Time) error {
+// SetIdentity stores who a login is and, with a team, puts them on it: all of it or nothing. stored is every way the person's
+// login is written here now (another case, a login from before a rename); all of it goes under p.Login. by is the admin's email.
+func (s *Store) SetIdentity(p Identity, stored []string, team, by string, now time.Time) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return fmt.Errorf("set identity: %w", err)
 	}
 	defer tx.Rollback()
+	for _, old := range stored {
+		if old == p.Login {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE OR IGNORE team_memberships SET username = ? WHERE username = ?`, p.Login, old); err != nil {
+			return fmt.Errorf("set identity: %w", err)
+		}
+		if err := forget(tx, old); err != nil {
+			return fmt.Errorf("set identity: %w", err)
+		}
+		if _, err := tx.Exec(`DELETE FROM team_memberships WHERE username = ?`, old); err != nil { // already there as p.Login
+			return fmt.Errorf("set identity: %w", err)
+		}
+	}
 	if _, err := tx.Exec(`INSERT INTO identities (username, email, set_by, set_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT (username) DO UPDATE SET email = excluded.email, set_by = excluded.set_by, set_at = excluded.set_at`,
 		p.Login, p.Email, by, now.Unix()); err != nil {
@@ -45,15 +60,23 @@ func (s *Store) SetIdentity(p Identity, team, by string, now time.Time) error {
 	return tx.Commit()
 }
 
-// RemoveIdentity forgets who a login is.
-func (s *Store) RemoveIdentity(login string) error {
+func forget(tx *sql.Tx, login string) error {
+	if _, err := tx.Exec(`DELETE FROM identities WHERE username = ?`, login); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM slack_mappings WHERE github_username = ?`, login)
+	return err
+}
+
+// RemoveIdentity forgets who a person is, under every way their login is written here.
+func (s *Store) RemoveIdentity(stored []string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return fmt.Errorf("remove identity: %w", err)
 	}
 	defer tx.Rollback()
-	for _, q := range []string{`DELETE FROM identities WHERE username = ?`, `DELETE FROM slack_mappings WHERE github_username = ?`} {
-		if _, err := tx.Exec(q, login); err != nil {
+	for _, login := range stored {
+		if err := forget(tx, login); err != nil {
 			return fmt.Errorf("remove identity: %w", err)
 		}
 	}

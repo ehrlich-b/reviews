@@ -32,6 +32,11 @@ func person(login string) string {
 	if a, ok := Aliases[login]; ok {
 		return a
 	}
+	for old, cur := range Aliases { // GitHub ignores case in a login
+		if strings.EqualFold(old, login) {
+			return cur
+		}
+	}
 	return login
 }
 

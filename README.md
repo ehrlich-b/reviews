@@ -109,7 +109,7 @@ says so once at the start. See [docs/api.md](docs/api.md#sign-in).
 
 | Variable | Meaning | Example |
 |---|---|---|
-| `NAG_LINK_KEY` | Signs the links in DMs. Unset: a key the service makes once and keeps in its database. | |
+| `NAG_LINK_KEY` | Signs the links in DMs. Unset: a key the service makes once and keeps in its database. Coming from a version with `ADMIN_TOKEN`, set it to that value, or the links in DMs already sent stop working. | |
 | `NAG_MODE` | `off` (default), `shadow` (plan only), `digest` (one daily DM to the admin), `redirect` (every DM to one Slack user), `live`. | `shadow` |
 | `NAG_ENABLED`, `NAG_DRY_RUN` | `NAG_ENABLED=false` or `NAG_DRY_RUN=true` caps any mode at shadow. | `true`, `false` |
 | `NAG_ADMIN_LOGIN` | The admin's GitHub login (digest recipient; never routed reviews). | `alice` |
