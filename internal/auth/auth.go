@@ -33,8 +33,9 @@ const (
 	accessLife  = 30 * time.Minute
 	refreshLife = 30 * 24 * time.Hour // since the last refresh
 	// refreshAgain is how long a used refresh token still works: an answer can get lost, and several processes of one
-	// client share a token and refresh at the same moment. Later than this it means the token leaked.
-	refreshAgain = 30 * time.Second
+	// client share a token and refresh at the same moment. clients/reviews-token tries again within this time. Later than
+	// this it means the token leaked.
+	refreshAgain = 2 * time.Minute
 	// confirmGrace is how long the last yes from Google stands while Google can't be asked.
 	confirmGrace = 24 * time.Hour
 

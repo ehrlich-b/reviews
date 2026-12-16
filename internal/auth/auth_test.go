@@ -178,6 +178,9 @@ func (s *site) approval(q url.Values, account string) url.Values {
 	if code != 200 || !strings.Contains(body, "Test app") || !strings.Contains(body, "<strong>"+s.google.People[account].Email) {
 		s.t.Fatalf("approval page: %d %s", code, body)
 	}
+	if !strings.Contains(body, "learns your email address") {
+		s.t.Error("the page doesn't say that the app gets the email")
+	}
 	form := url.Values{}
 	for _, m := range hidden.FindAllStringSubmatch(body, -1) {
 		if m[1] != "answer" {
@@ -302,7 +305,9 @@ func TestAReusedRefreshTokenEndsTheSignIn(t *testing.T) {
 	if s.who(second) == "" || s.who(again) == "" {
 		t.Error("a retry signed someone out")
 	}
-	s.later(refreshAgain + 2*time.Second)
+	s.later(refreshAgain - 5*time.Second)
+	s.refresh(client, first, 200) // a program's last try
+	s.later(7 * time.Second)
 	if out := s.refresh(client, first, 400); out["error"] != "invalid_grant" {
 		t.Errorf("%v", out)
 	}
@@ -310,6 +315,16 @@ func TestAReusedRefreshTokenEndsTheSignIn(t *testing.T) {
 		t.Error("the access tokens still work")
 	}
 	s.refresh(client, second, 400)
+}
+
+// Browsers leave the default port out of Origin, so an address with it written out must mean the same.
+func TestTheDefaultPortInPublicURL(t *testing.T) {
+	for in, want := range map[string]string{"https://reviews.example.com:443": "https://reviews.example.com", "http://localhost:80/": "http://localhost",
+		"https://reviews.example.com:8443": "https://reviews.example.com:8443"} {
+		if got, err := origin(in); got != want || err != nil {
+			t.Errorf("%s: %q %v", in, got, err)
+		}
+	}
 }
 
 func TestRefreshesAtOnce(t *testing.T) {

@@ -50,7 +50,8 @@ curl -X POST -H "Authorization: Bearer $(reviews-token)" "$REVIEWS_URL/api/sets/
 
 Ask it for a token before each request: one lasts 30 minutes, and a stored one that still works is printed again. Scripts that
 run at the same time share the sign-in. `reviews-token --no-login` never opens a browser and exits 3 when a person is
-needed. On a computer without a browser, open the address it prints on your own and paste back the one you end on.
+needed; it waits up to 90 seconds for another run on the computer that refreshes or has a sign-in open. On a computer
+without a browser, open the address it prints on your own and paste back the one you end on.
 
 If the service answers 401 to a token it just printed, the sign-in was ended in the meantime, say because the person was off
 their team for a while: run `reviews-token --logout`, then sign in again.
@@ -73,9 +74,8 @@ does all of this by itself:
 - Every request checks that the person is still on a team, or an admin. Nobody off the teams gets past the sign-in.
 - Every refresh asks Google whether the account still exists and is in the allowed domain, and so does a browser's session
   every 30 minutes. A no ends all of that person's sign-ins. While Google can't be reached its last yes stands for a day; after that a refresh answers 503.
-- A refresh token that is used again within 30 seconds still works, and gives the same next refresh token: an answer got
-  lost, or two processes share it. Later
-  than that, someone has a copy: that app's sign-in ends.
+- A refresh token that is used again within 2 minutes still works, and gives the same next refresh token: an answer got
+  lost, or two processes share it. Later than that, someone has a copy: that app's sign-in ends.
 - `POST /oauth/revoke` signs an app out.
 
 ## MCP

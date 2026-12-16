@@ -118,8 +118,9 @@ func TestReviewsToken(t *testing.T) {
 	defer site.Close()
 
 	// No browser is on the path: the test opens the address the program prints.
+	program := quick(t)
 	start := func(args ...string) (*exec.Cmd, *bytes.Buffer, *bufio.Reader) {
-		cmd := exec.Command(python, append([]string{"reviews-token"}, args...)...)
+		cmd := exec.Command(python, append([]string{program}, args...)...)
 		cmd.Env = []string{"REVIEWS_URL=" + site.URL, "XDG_CONFIG_HOME=" + dir, "PATH=" + dir, "HOME=" + dir}
 		var out bytes.Buffer
 		cmd.Stdout = &out
@@ -177,7 +178,8 @@ func TestReviewsToken(t *testing.T) {
 	if code, out, said := signIn("alice", "deny"); code != 3 || out != "" || !strings.Contains(said, "not signed in") {
 		t.Fatalf("refused: %d %q %q", code, out, said)
 	}
-	// While someone's sign-in is open, a script that can't sign in doesn't wait for it.
+	// While someone's sign-in is open, a script that can't sign in waits only as long as a refresh could take. That was 5
+	// seconds once: shorter than a slow refresh, which then looked like a sign-in nobody was there for.
 	open, _, errs := start()
 	if _, err := errs.ReadString('\n'); err != nil {
 		t.Fatal(err)
@@ -187,6 +189,34 @@ func TestReviewsToken(t *testing.T) {
 	}
 	open.Process.Kill()
 	open.Wait()
+	// The service's answer goes only to the address this sign-in is for.
+	wait, out, errs := start()
+	for at := ""; at == ""; {
+		line, err := errs.ReadString('\n')
+		if err != nil {
+			t.Fatalf("no address to open: %v", err)
+		}
+		if strings.HasPrefix(line, "http") {
+			at = strings.TrimSpace(line)
+			u, _ := url.Parse(at)
+			for _, q := range []string{"?code=x", "?code=x&state=", "?code=x&state=wrong", "?error=denied&state=wrong"} {
+				res, err := http.Get(u.Query().Get("redirect_uri") + q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if res.Body.Close(); res.StatusCode != 404 {
+					t.Errorf("a wrong answer %s: %d", q, res.StatusCode)
+				}
+			}
+			browse(t, at, "alice", "approve")
+		}
+	}
+	if code, said := end(wait, errs); code != 0 || works(out.String()) != 200 {
+		t.Errorf("the real answer after wrong ones: %d %q", code, said)
+	}
+	if code, _, said := run("--logout"); code != 0 {
+		t.Fatalf("%d %q", code, said)
+	}
 	code, first, said := signIn("alice", "approve")
 	if code != 0 || !regexp.MustCompile(`^rva_[A-Za-z0-9_-]+\n$`).MatchString(first) || works(first) != 200 {
 		t.Fatalf("%d %q %q", code, first, said)
@@ -218,7 +248,7 @@ func TestReviewsToken(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			out, _ := func() ([]byte, error) {
-				cmd := exec.Command(python, "reviews-token", "--no-login")
+				cmd := exec.Command(python, program, "--no-login")
 				cmd.Env = []string{"REVIEWS_URL=" + site.URL, "XDG_CONFIG_HOME=" + dir, "PATH=" + dir, "HOME=" + dir}
 				return cmd.Output()
 			}()

@@ -512,6 +512,7 @@ var messagePage = template.Must(template.New("message").Parse(pageHead + `<h1>{{
 var approvePage = template.Must(template.New("approve").Parse(pageHead + `<h1>Let “{{.Name}}” use Reviews as you?</h1>
 <p>You are signed in as <strong>{{.Email}}</strong>.</p>
 <p>It could read every stored review, unfixed security findings included, and ask for new reviews, which cost money. Those are recorded under your name.</p>
+<p>It also learns your email address.</p>
 <p>The name is what the app calls itself. Your approval is sent to <strong>{{.Where}}</strong>. Approve only if you started this just now.</p>
 <form method="post" action="/oauth/authorize">
 <input type="hidden" name="response_type" value="code"><input type="hidden" name="code_challenge_method" value="S256">

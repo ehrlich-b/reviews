@@ -35,9 +35,10 @@ import urllib.request
 SPARE = 60  # seconds a printed token still has, at least
 SIGN_IN_WAIT = 300
 NEEDS_LOGIN = 3
-# The service takes a used refresh token again for 30 seconds, in case its answer got lost. Both tries fit in that.
-REFRESH = {"tries": 2, "timeout": 12}
-LOCK_WAIT = 5  # seconds --no-login waits for another run to finish
+# The service takes a used refresh token again for 2 minutes, in case its answer got lost. All tries fit in that.
+REFRESH = {"tries": 3, "timeout": 25}
+RETRY_PAUSE = 5  # seconds between them: a restart or a dropped VPN takes a moment
+LOCK_WAIT = 90  # seconds --no-login waits for another run to finish, longer than a refresh with all its tries
 # The port is added at each sign-in: the service takes any port on this address.
 CALLBACK = ("http://127.0.0.1", "/callback")
 
@@ -78,9 +79,14 @@ def post(url, body, kind, tries=1, timeout=30):
             why = None
         if e.code in (400, 401) and why:
             raise Refused(why)
+        # A proxy's answer says nothing about whether the service did it.
+        if tries > 1 and e.code in (502, 504):
+            time.sleep(RETRY_PAUSE)
+            return post(url, body, kind, tries - 1, timeout)
         stop(f"{url} answered {e.code}{': ' + why if why else ''}")
     except (OSError, http.client.HTTPException) as e:
         if tries > 1:
+            time.sleep(RETRY_PAUSE)
             return post(url, body, kind, tries - 1, timeout)
         stop(f"can't reach {url}: {getattr(e, 'reason', e)} (is the VPN on?)")
     try:
