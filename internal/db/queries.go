@@ -342,9 +342,14 @@ func (s *Store) AddTeamMembership(team, username string) error {
 	return nil
 }
 
-// RemoveTeamMembership takes a login off a team, in any case. It is sql.ErrNoRows when the login wasn't on it.
-func (s *Store) RemoveTeamMembership(team, username string) error {
-	res, err := s.db.Exec("DELETE FROM team_memberships WHERE team_name = ? AND username = ? COLLATE NOCASE", team, username)
+// RemoveTeamMembership takes a person off a team under every login given, in any case. It is sql.ErrNoRows when none was on it.
+func (s *Store) RemoveTeamMembership(team string, logins ...string) error {
+	args := []any{team}
+	for _, l := range logins {
+		args = append(args, l)
+	}
+	res, err := s.db.Exec("DELETE FROM team_memberships WHERE team_name = ? AND username COLLATE NOCASE IN ("+
+		strings.TrimSuffix(strings.Repeat("?,", len(logins)), ",")+")", args...)
 	if err != nil {
 		return fmt.Errorf("remove team membership: %w", err)
 	}

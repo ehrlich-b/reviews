@@ -12,6 +12,3 @@ CREATE TABLE sign_in_requests (
     email    TEXT PRIMARY KEY COLLATE NOCASE,
     asked_at INTEGER NOT NULL
 );
-
--- Until now deleting a team could leave its members behind, and being on a team is what lets a person in.
-DELETE FROM team_memberships WHERE team_name NOT IN (SELECT name FROM teams);

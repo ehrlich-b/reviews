@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -182,13 +183,28 @@ func (s *Server) nagPeople() (map[string]nag.Person, error) {
 		people[login] = nag.Person{SlackID: m.SlackID, TZ: tz}
 	}
 	// An old login's mapping serves the person only when their current login has none; the old login is never
-	// told anything itself.
-	for old, cur := range stats.Aliases {
-		if p, ok := people[old]; ok {
+	// told anything itself. In order, so of several old logins it is always the same one's.
+	for _, old := range slices.Sorted(maps.Keys(people)) {
+		if cur := stats.Canonical(old); cur != old {
 			if people[cur].SlackID == "" {
-				people[cur] = p
+				people[cur] = people[old]
 			}
 			delete(people, old)
+		}
+	}
+	// GitHub ignores case in a login and the planner doesn't: a login that PRs have in another case than its Slack account
+	// is the same person's.
+	known, err := s.store.ListKnownAuthors()
+	if err != nil {
+		return nil, err
+	}
+	stored := slices.Sorted(maps.Keys(people))
+	for _, k := range known {
+		if k = stats.Canonical(k); people[k].SlackID != "" {
+			continue
+		}
+		if i := slices.IndexFunc(stored, func(l string) bool { return strings.EqualFold(l, k) && people[l].SlackID != "" }); i >= 0 {
+			people[k] = people[stored[i]]
 		}
 	}
 	return people, nil

@@ -286,11 +286,20 @@ func (s *Server) handleAdminSetPerson(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "SLACK_MAPPINGS in the site's settings gives "+p.Login+" another Slack account: change it there", http.StatusConflict)
 				return
 			}
-		} else if strings.EqualFold(p.Email, in.Email) {
-			http.Error(w, in.Email+" is "+p.Login+"'s", http.StatusConflict)
-			return
 		} else if p.SlackID == in.SlackID {
 			http.Error(w, "that Slack account is "+p.Login+"'s", http.StatusConflict)
+			return
+		}
+	}
+	// Not from people: someone renamed after both logins got an email has two, and it shows one.
+	emails, err := s.store.Emails()
+	if err != nil {
+		fail(err)
+		return
+	}
+	for l, e := range emails {
+		if strings.EqualFold(e, in.Email) && !sameLogin(l, in.Login) {
+			http.Error(w, in.Email+" is "+stats.Canonical(l)+"'s", http.StatusConflict)
 			return
 		}
 	}

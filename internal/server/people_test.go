@@ -45,7 +45,9 @@ func cookieOf(t testing.TB, s *Server, email string) *http.Cookie {
 
 func adminCookie(t testing.TB, s *Server) *http.Cookie {
 	t.Helper()
-	s.adminEmails = []string{root}
+	if !s.isAdmin(root) {
+		s.adminEmails = []string{root}
+	}
 	return cookieOf(t, s, root)
 }
 
@@ -320,6 +322,96 @@ func TestOnePersonUnderEverySpelling(t *testing.T) {
 			t.Errorf("off the team bob reads %d", got)
 		}
 	})
+	t.Run("PRs in two cases", func(t *testing.T) {
+		s, store, do := setup(t)
+		store.AddKnownAuthor("bob")
+		store.AddKnownAuthor("Bob")
+		store.SetSlackMapping("Bob", "U1000002", "UTC")
+		store.SetSlackMapping("bob", "U1000002", "UTC")
+		do(204, "POST", "/api/admin/person", person("Bob", "bob@example.com", "U1000009", ""))
+		if np, err := s.nagPeople(); err != nil || np["bob"].SlackID != "U1000009" || np["Bob"].SlackID != "U1000009" {
+			t.Errorf("DMs go to %v, %v", np, err)
+		}
+	})
+	t.Run("PRs in another case than the settings", func(t *testing.T) {
+		s, store, do := setup(t)
+		renamed(t)
+		store.SetSlackMapping("Bob-Old", "U1000002", "UTC") // as GitHub wrote it
+		np, err := s.nagPeople()
+		if who := stats.Canonical("Bob-Old"); err != nil || np[who].SlackID != "U1000002" || np["Bob-Old"].SlackID != "" {
+			t.Errorf("the old login's: DMs for %s go to %v, %v", who, np, err)
+		}
+		store.AddKnownAuthor("bob-old")
+		store.AddKnownAuthor("Bob")
+		do(204, "POST", "/api/admin/person", person("Bob", "bob@example.com", "U1000003", ""))
+		if np, err := s.nagPeople(); err != nil || np["Bob"].SlackID != "U1000003" {
+			t.Errorf("the new login's: DMs go to %v, %v", np, err)
+		}
+	})
+	t.Run("two old logins with Slack accounts", func(t *testing.T) {
+		s, store, _ := setup(t)
+		renamed(t)
+		stats.Aliases["bob-older"] = "bob"
+		t.Cleanup(func() { delete(stats.Aliases, "bob-older") })
+		store.SetSlackMapping("bob-old", "U1000002", "UTC")
+		store.SetSlackMapping("bob-older", "U1000003", "UTC")
+		for range 20 {
+			if np, err := s.nagPeople(); err != nil || np["bob"].SlackID != "U1000002" {
+				t.Fatalf("not the same one each time: %v %v", np, err)
+			}
+		}
+	})
+	t.Run("taken off the team after a rename", func(t *testing.T) {
+		s, store, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("bob-old", "bob@example.com", "U1000002", "sample"))
+		renamed(t)
+		do(204, "POST", "/api/admin/team/member", map[string]string{"team": "sample", "username": "bob"})
+		do(204, "DELETE", "/api/admin/team/member?team=sample&user=bob", nil)
+		if got := reads(s, cookieOf(t, s, "bob@example.com")); got != 401 {
+			teams, _ := store.ListTeamMemberships()
+			t.Errorf("off the team bob reads %d: %v", got, teams)
+		}
+	})
+	t.Run("renamed twice", func(t *testing.T) {
+		s, store, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("bob-older", "bob@example.com", "U1000002", "sample"))
+		renamed(t)
+		stats.Aliases["bob-older"] = "Bob-Old"
+		t.Cleanup(func() { delete(stats.Aliases, "bob-older") })
+		do(204, "POST", "/api/admin/person", person("bob", "bob.new@example.com", "U1000003", "sample"))
+		if got := reads(s, cookieOf(t, s, "bob@example.com")); got != 401 {
+			e, _ := store.Emails()
+			t.Errorf("the replaced email reads %d: %v", got, e)
+		}
+	})
+	t.Run("both logins had an email", func(t *testing.T) {
+		_, store, do := setup(t)
+		do(204, "POST", "/api/admin/person", person("bob-old", "bob@example.com", "U1000002", ""))
+		do(204, "POST", "/api/admin/person", person("bob", "bob.new@example.com", "U1000003", ""))
+		renamed(t)
+		do(409, "POST", "/api/admin/person", person("carol", "bob@example.com", "U1000004", ""))
+		do(409, "POST", "/api/admin/person", person("carol", "Bob.New@example.com", "U1000004", ""))
+		do(204, "POST", "/api/admin/person", person("bob", "bob@example.com", "U1000003", ""))
+		if e, _ := store.Emails(); len(e) != 2 || e["bob"] != "bob@example.com" {
+			t.Errorf("emails: %v", e)
+		}
+	})
+	t.Run("nobody gets what is someone else's", func(t *testing.T) {
+		_, store, do := setup(t)
+		do(204, "POST", "/api/admin/team", map[string]string{"name": "other"})
+		do(204, "POST", "/api/admin/person", person("carol", "carol@example.com", "U1000004", "other"))
+		do(204, "POST", "/api/admin/person", person("bob-old", "bob@example.com", "U1000002", "sample"))
+		renamed(t)
+		do(409, "POST", "/api/admin/person", person("BOB", "Carol@example.com", "U1000002", ""))
+		do(409, "POST", "/api/admin/person", person("Bob-OLD", "bob@example.com", "U1000004", ""))
+		do(409, "POST", "/api/admin/person", person("carol", "bob@example.com", "U1000004", ""))
+		do(204, "POST", "/api/admin/person", person("BOB-old", "bob@example.com", "U1000002", ""))
+		teams, _ := store.ListTeamMemberships()
+		e, _ := store.Emails()
+		if !slices.Equal(teams["other"], []string{"carol"}) || e["carol"] != "carol@example.com" || e["bob"] != "bob@example.com" {
+			t.Errorf("%v %v", teams, e)
+		}
+	})
 	t.Run("an apostrophe", func(t *testing.T) {
 		_, _, do := setup(t)
 		do(204, "POST", "/api/admin/person", person("mob", "m.o'brien@example.com", "U1000002", "sample"))
@@ -342,4 +434,111 @@ func TestOnePersonUnderEverySpelling(t *testing.T) {
 			}
 		}
 	})
+}
+
+// An old page still shows a team that is gone.
+func TestAddingToATeamThatIsGone(t *testing.T) {
+	s, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	if code, why := admin(t, s, "POST", "/api/admin/person", person("bob", "bob@example.com", "U1000002", "")); code != 204 {
+		t.Fatalf("%d %s", code, why)
+	}
+	if code, why := admin(t, s, "POST", "/api/admin/team/member", map[string]string{"team": "gone", "username": "bob"}); code != 404 || why != "there is no team gone" {
+		t.Errorf("%d %s", code, why)
+	}
+	if teams, _ := store.ListTeamMemberships(); len(teams["gone"]) != 0 {
+		t.Errorf("stored anyway: %v", teams)
+	}
+}
+
+// ADMIN_TOKEN signed the links in DMs before NAG_LINK_KEY did: with its value there, links already sent still work.
+func TestLinksSignedWithTheOldKey(t *testing.T) {
+	_, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	for key, works := range map[string]bool{"the-old-token": true, "another": false, "": false} {
+		s := New(store, nil, nil, Config{LinkKey: key})
+		sent := nag.Links{BaseURL: "https://reviews.example.com", Secret: "the-old-token", Now: time.Now().Add(-24 * time.Hour)}
+		u, err := url.Parse(sent.MeURL("bob"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest("GET", u.RequestURI(), nil))
+		if ok := w.Code == 200 && !strings.Contains(w.Body.String(), "Link expired or invalid"); ok != works {
+			t.Errorf("key %q: works %v, want %v (%d)", key, ok, works, w.Code)
+		}
+	}
+}
+
+// Every admin route refuses everyone but an admin's browser on this site's own page.
+func TestEveryAdminRouteIsGuarded(t *testing.T) {
+	s, _ := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	boss, alice, out := adminCookie(t, s), cookieOf(t, s, "alice@example.com"), cookieOf(t, s, "out@example.com")
+	do := func(route, origin, bearer string, c *http.Cookie) int {
+		method, path, _ := strings.Cut(route, " ")
+		r := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		if c != nil {
+			r.AddCookie(c)
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if bearer != "" {
+			r.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w.Code
+	}
+	here := signInConfig.PublicURL
+	for _, route := range []string{"GET /admin", "GET /api/admin/people", "GET /admin/nag-plan", "GET /admin/review-load", "GET /admin/digest",
+		"GET /admin/me-link?user=bob", "POST /api/admin/team", "DELETE /api/admin/team?name=sample", "POST /api/admin/team/member",
+		"DELETE /api/admin/team/member?team=sample&user=alice", "POST /api/admin/person", "DELETE /api/admin/person?login=alice",
+		"POST /api/admin/nag", "POST /api/admin/nag/away", "POST /api/admin/nag/ack"} {
+		for _, c := range []struct {
+			name, bearer string
+			who          *http.Cookie
+		}{{"nobody", "", nil}, {"someone off the teams", "", out}, {"a team member", "", alice}, {"an app", "rva_tok", nil}, {"the scheduler", "tok", nil}} {
+			if got := do(route, here, c.bearer, c.who); got != 401 && got != 403 {
+				t.Errorf("%s by %s: %d", route, c.name, got)
+			}
+		}
+		if strings.HasPrefix(route, "GET") {
+			continue
+		}
+		for _, from := range []string{"", "null", "https://other.example.com", "http://reviews.example.com", here + ".evil.example", here + ":444"} {
+			if got := do(route, from, "", boss); got != 403 {
+				t.Errorf("%s from %q: %d", route, from, got)
+			}
+		}
+	}
+}
+
+// A database that can't be read is neither a yes nor a "sign in first".
+func TestSignInWithoutTheDatabase(t *testing.T) {
+	s, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	alice, boss := cookieOf(t, s, "alice@example.com"), adminCookie(t, s)
+	store.Close()
+	for _, c := range []*http.Cookie{alice, boss} {
+		for _, path := range []string{"/api/sets/ABC-123", "/admin"} {
+			r := httptest.NewRequest("GET", path, nil)
+			r.AddCookie(c)
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, r)
+			if w.Code != 503 {
+				t.Errorf("%s as %s: %d", path, c.Value, w.Code)
+			}
+		}
+	}
+}
+
+func TestAdminPageEscapesNames(t *testing.T) {
+	s, store := setsServer(t, filepath.Join(sampleDir, "results"), "tok")
+	bad := `x'"><img src=x onerror=alert(1)></script><script>alert(2)</script>`
+	if code, why := admin(t, s, "POST", "/api/admin/team", map[string]string{"name": bad}); code != 204 {
+		t.Fatalf("%d %s", code, why)
+	}
+	store.AddTeamMembership(bad, bad)
+	store.AddKnownAuthor(bad)
+	if _, page := admin(t, s, "GET", "/admin", nil); !strings.Contains(page, "onerror") || strings.Contains(page, "<img") || strings.Contains(page, "<script>alert") {
+		t.Error("the page has the name as markup, or not at all")
+	}
 }

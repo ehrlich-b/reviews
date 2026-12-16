@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	gosync "sync"
@@ -528,7 +529,15 @@ func (s *Server) handleAdminAddMember(w http.ResponseWriter, r *http.Request) {
 	}
 	s.peopleMu.Lock()
 	defer s.peopleMu.Unlock()
-	p, err := s.complete(body.Username)
+	teams, err := s.store.ListTeams()
+	if err == nil && !slices.Contains(teams, body.Team) { // an old page, or the team was just deleted
+		http.Error(w, "there is no team "+body.Team, http.StatusNotFound)
+		return
+	}
+	var p personRow
+	if err == nil {
+		p, err = s.complete(body.Username)
+	}
 	if errors.Is(err, errIncomplete) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -551,7 +560,14 @@ func (s *Server) handleAdminRemoveMember(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "bad request", 400)
 		return
 	}
-	if err := s.store.RemoveTeamMembership(team, user); errors.Is(err, sql.ErrNoRows) {
+	s.peopleMu.Lock()
+	defer s.peopleMu.Unlock()
+	// A login from before a rename can be on the team beside the current one, and either lets the person in.
+	stored, err := s.storedAs(user)
+	if err == nil {
+		err = s.store.RemoveTeamMembership(team, stored...)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
 		http.Error(w, user+" is not on "+team, http.StatusNotFound)
 		return
 	} else if err != nil {

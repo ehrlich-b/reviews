@@ -25,10 +25,21 @@ func SetAliases(pairs string) {
 	}
 }
 
-// Canonical is the login that counts for login: its LOGIN_ALIASES target, or itself.
+// Canonical is the login that counts for login: its LOGIN_ALIASES target, or itself. After several renames it is the last one.
 func Canonical(login string) string { return person(login) }
 
 func person(login string) string {
+	for range Aliases { // at most once each: pairs that go in a circle end too
+		next := alias(login)
+		if next == login {
+			break
+		}
+		login = next
+	}
+	return login
+}
+
+func alias(login string) string {
 	if a, ok := Aliases[login]; ok {
 		return a
 	}
